@@ -1,0 +1,24 @@
+# Dependencies
+vendor/
+composer.lock
+
+# Cache files (generated at runtime)
+wp-content/cache/raidy/
+
+# IDE and editor files
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+
+# Temporary files
+tmp/
+temp/

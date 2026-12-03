@@ -1,0 +1,342 @@
+<?php
+/**
+ * Admin class for rAidy plugin.
+ */
+
+namespace Raidy;
+
+defined('ABSPATH') || exit;
+
+/**
+ * Class responsible for admin interface and settings.
+ */
+class Admin {
+    
+    /**
+     * Initialize admin functionality.
+     */
+    public function init() {
+        add_action('admin_menu', [$this, 'add_admin_menu']);
+        add_action('admin_init', [$this, 'register_settings']);
+        add_action('save_post', [$this, 'clear_cache_on_save'], 10, 2);
+        add_action('transition_post_status', [$this, 'clear_cache_on_status_change'], 10, 3);
+        add_action('admin_init', [$this, 'handle_clear_cache']);
+    }
+    
+    /**
+     * Add admin menu.
+     */
+    public function add_admin_menu() {
+        add_options_page(
+            __('rAidy Settings', 'raidy'),
+            __('rAidy', 'raidy'),
+            'manage_options',
+            'raidy-settings',
+            [$this, 'settings_page']
+        );
+    }
+    
+    /**
+     * Register plugin settings.
+     */
+    public function register_settings() {
+        register_setting(
+            'raidy_settings_group',
+            'raidy_settings',
+            [
+                'type' => 'array',
+                'sanitize_callback' => [$this, 'sanitize_settings'],
+                'default' => $this->get_default_settings(),
+            ]
+        );
+        
+        // Add settings sections
+        add_settings_section(
+            'raidy_main_section',
+            __('General Settings', 'raidy'),
+            [$this, 'section_callback'],
+            'raidy-settings'
+        );
+        
+        // Enabled setting
+        add_settings_field(
+            'raidy_enabled',
+            __('Enable Markdown Exposition', 'raidy'),
+            [$this, 'render_enabled_field'],
+            'raidy-settings',
+            'raidy_main_section'
+        );
+        
+        // Post types setting
+        add_settings_field(
+            'raidy_post_types',
+            __('Content Types to Expose', 'raidy'),
+            [$this, 'render_post_types_field'],
+            'raidy-settings',
+            'raidy_main_section'
+        );
+        
+        // Cache enabled setting
+        add_settings_field(
+            'raidy_cache_enabled',
+            __('Enable Markdown Cache', 'raidy'),
+            [$this, 'render_cache_enabled_field'],
+            'raidy-settings',
+            'raidy_main_section'
+        );
+    }
+    
+    /**
+     * Get default settings.
+     *
+     * @return array Default settings.
+     */
+    public function get_default_settings() {
+        return [
+            'enabled' => 1,
+            'post_types' => ['post', 'page'],
+            'include_inherit' => false,
+            'cache_enabled' => true,
+            'cache_version' => '1',
+        ];
+    }
+    
+    /**
+     * Sanitize settings input.
+     *
+     * @param array $input Settings input.
+     * @return array Sanitized settings.
+     */
+    public function sanitize_settings($input) {
+        $output = $this->get_default_settings();
+        
+        // Enabled
+        if (isset($input['enabled'])) {
+            $output['enabled'] = filter_var($input['enabled'], FILTER_VALIDATE_BOOLEAN) ? 1 : 0;
+        }
+        
+        // Post types
+        if (isset($input['post_types']) && is_array($input['post_types'])) {
+            $allowed_types = $this->get_available_post_types();
+            $output['post_types'] = array_values(array_intersect($input['post_types'], $allowed_types));
+            
+            // Ensure at least one type is selected
+            if (empty($output['post_types'])) {
+                $output['post_types'] = ['post', 'page'];
+            }
+        }
+        
+        // Cache enabled
+        if (isset($input['cache_enabled'])) {
+            $output['cache_enabled'] = filter_var($input['cache_enabled'], FILTER_VALIDATE_BOOLEAN) ? 1 : 0;
+        }
+        
+        return $output;
+    }
+    
+    /**
+     * Get available post types.
+     *
+     * @return array Available post type slugs.
+     */
+    private function get_available_post_types() {
+        $post_types = get_post_types(['public' => true], 'names');
+        
+        // Remove built-in types we don't want to expose by default
+        $exclude = ['attachment', 'revision', 'nav_menu_item', 'custom_css', 'customize_changeset'];
+        
+        return array_diff(array_keys($post_types), $exclude);
+    }
+    
+    /**
+     * Section callback.
+     */
+    public function section_callback() {
+        echo '<p>' . __('Configure how rAidy exposes your content to LLMs and AI agents.', 'raidy') . '</p>';
+    }
+    
+    /**
+     * Render enabled field.
+     */
+    public function render_enabled_field() {
+        $settings = raidy_get_settings();
+        ?>
+        <label>
+            <input type="checkbox" name="raidy_settings[enabled]" value="1" <?php checked($settings['enabled'], 1); ?> />
+            <?php _e('Enable Markdown content negotiation via Accept header.', 'raidy'); ?>
+        </label>
+        <?php
+    }
+    
+    /**
+     * Render post types field.
+     */
+    public function render_post_types_field() {
+        $settings = raidy_get_settings();
+        $available_types = $this->get_available_post_types();
+        
+        foreach ($available_types as $type) {
+            $post_type_obj = get_post_type_object($type);
+            
+            if (!$post_type_obj || !$post_type_obj->show_ui) {
+                continue;
+            }
+            
+            $is_selected = in_array($type, $settings['post_types']);
+            
+            ?>
+            <label style="display: block; margin-bottom: 5px;">
+                <input type="checkbox" name="raidy_settings[post_types][]" value="<?php echo esc_attr($type); ?>" <?php checked($is_selected); ?> />
+                <?php echo esc_html($post_type_obj->labels->name); ?>
+            </label>
+            <?php
+        }
+        
+        echo '<p class="description">' . __('Select which content types should be exposed via Markdown.', 'raidy') . '</p>';
+    }
+    
+    /**
+     * Render cache enabled field.
+     */
+    public function render_cache_enabled_field() {
+        $settings = raidy_get_settings();
+        ?>
+        <label>
+            <input type="checkbox" name="raidy_settings[cache_enabled]" value="1" <?php checked($settings['cache_enabled'], 1); ?> />
+            <?php _e('Enable caching of generated Markdown content.', 'raidy'); ?>
+        </label>
+        <?php
+    }
+    
+    /**
+     * Clear cache when post is saved.
+     *
+     * @param int     $post_id Post ID.
+     * @param \WP_Post $post Post object.
+     */
+    public function clear_cache_on_save($post_id, $post) {
+        // Don't clear on autosave or revision
+        if (defined('DOING_AUTOSAVE') && DOING_AUTOSAVE) {
+            return;
+        }
+        
+        if (wp_is_post_revision($post_id)) {
+            return;
+        }
+        
+        // Clear cache for this post
+        require_once __DIR__ . '/class-raidy-cacher.php';
+        $cacher = new Cacher();
+        $cacher->delete_cache($post_id);
+    }
+    
+    /**
+     * Clear cache when post status changes.
+     *
+     * @param string  $new_status New status.
+     * @param string  $old_status Old status.
+     * @param \WP_Post $post Post object.
+     */
+    public function clear_cache_on_status_change($new_status, $old_status, $post) {
+        // Only for publish transitions
+        if ($new_status === 'publish' || $old_status === 'publish') {
+            require_once __DIR__ . '/class-raidy-cacher.php';
+            $cacher = new Cacher();
+            $cacher->delete_cache($post->ID);
+        }
+    }
+    
+    /**
+     * Handle "Clear Cache" form submission (PRG pattern).
+     */
+    public function handle_clear_cache() {
+        if (!isset($_POST['clear_cache'])) {
+            return;
+        }
+        
+        if (!current_user_can('manage_options') || !wp_verify_nonce($_POST['raidy_clear_cache_nonce'], 'raidy_clear_cache')) {
+            return;
+        }
+        
+        require_once __DIR__ . '/class-raidy-cacher.php';
+        $cacher = new Cacher();
+        $cacher->clear_all_cache();
+        
+        wp_safe_redirect(add_query_arg('cache_cleared', '1', admin_url('options-general.php?page=raidy-settings')));
+        exit;
+    }
+
+    /**
+     * Settings page HTML.
+     */
+    public function settings_page() {
+        ?>
+        <div class="wrap">
+            <h1><?php esc_html_e('rAidy - LLM Markdown Exposer', 'raidy'); ?></h1>
+            
+            <?php settings_errors(); ?>
+            
+            <form method="post" action="options.php">
+                <?php
+                settings_fields('raidy_settings_group');
+                do_settings_sections('raidy-settings');
+                submit_button();
+                ?>
+            </form>
+            
+            <hr>
+            
+            <h2><?php _e('Cache Management', 'raidy'); ?></h2>
+            
+            <p><?php _e('Clear the Markdown cache to force regeneration of all content.', 'raidy'); ?></p>
+            
+            <?php
+            $cache_dir = WP_CONTENT_DIR . '/cache/raidy';
+            $cache_count = 0;
+            if (file_exists($cache_dir)) {
+                $cache_files = glob($cache_dir . '/*');
+                if ($cache_files !== false) {
+                    $cache_count = count(array_filter($cache_files, 'is_file'));
+                }
+                
+                echo '<p><strong>' . sprintf(_n('%d cache file', '%d cache files', $cache_count, 'raidy'), $cache_count) . '</strong></p>';
+            } else {
+                echo '<p>' . __('Cache directory does not exist yet.', 'raidy') . '</p>';
+            }
+            
+            // Clear cache button
+            if (current_user_can('manage_options')) {
+                ?>
+                <?php if (isset($_GET['cache_cleared'])) : ?>
+                    <div class="notice notice-success is-dismissible" style="margin-top: 10px;">
+                        <p><?php esc_html_e('Cache cleared successfully.', 'raidy'); ?></p>
+                    </div>
+                <?php endif; ?>
+                <form method="post" style="margin-top: 10px;">
+                    <?php wp_nonce_field('raidy_clear_cache', 'raidy_clear_cache_nonce'); ?>
+                    <button type="submit" name="clear_cache" class="button button-secondary">
+                        <?php _e('Clear Cache', 'raidy'); ?>
+                    </button>
+                </form>
+            }
+            
+            // Info box
+            echo '<div class="notice notice-info" style="margin-top: 20px;">';
+            echo '<h3>' . __('How to Use', 'raidy') . '</h3>';
+            echo '<ul>';
+            echo '<li><strong>' . esc_html__('URL canonique', 'raidy') . ':</strong> ' . esc_html__('Les contenus restent à leur URL habituelle (ex: /articles/mon-article)', 'raidy') . '</li>';
+            echo '<li><strong>' . esc_html__('Markdown via Accept header', 'raidy') . ':</strong> ' . esc_html__('Demandez ?accept=text/markdown pour obtenir le contenu en Markdown', 'raidy') . '</li>';
+            echo '<li><strong>' . esc_html__('Manifeste', 'raidy') . ':</strong> <a href="' . esc_url(home_url('/llm.txt')) . '" target="_blank">' . esc_html__('/llm.txt', 'raidy') . '</a></li>';
+            echo '</ul>';
+            echo '</div>';
+        }
+    }
+
+/**
+ * Initialize admin class if in admin area.
+ */
+function raidy_init_admin() {
+    $admin = new Admin();
+    $admin->init();
+}
+add_action('admin_init', 'Raidy\raidy_init_admin');
