@@ -1,9 +1,9 @@
 <?php
 /**
- * Cache manager for rAidy plugin.
+ * Cache manager for Web-rAIdy plugin.
  */
 
-namespace Raidy;
+namespace WebRaidy;
 
 defined('ABSPATH') || exit;
 
@@ -18,7 +18,7 @@ class Cacher {
      * @return string
      */
     public function get_cache_dir() {
-        return WP_CONTENT_DIR . '/cache/raidy';
+        return WP_CONTENT_DIR . '/cache/web-raidy';
     }
     
     /**
@@ -36,12 +36,12 @@ class Cacher {
         
         // Get post modified time for cache key
         $post_modified = get_post_modified_time('U', true, $post_id);
-        $cache_version = get_option('raidy_cache_version', '1');
+        $cache_version = get_option('web_raidy_cache_version', '1');
         
         // Create hash based on modified time and version
         $hash = md5($post_modified . '_' . $cache_version);
         
-        return $this->get_cache_dir() . "/raidy_post_{$post_id}_{$hash}.md";
+        return $this->get_cache_dir() . "/web_raidy_post_{$post_id}_{$hash}.md";
     }
     
     /**
@@ -117,7 +117,7 @@ class Cacher {
         
         // Delete all cache files for this post
         $cache_dir = $this->get_cache_dir();
-        $pattern = "/raidy_post_{$post_id}_.*\\.md$/";
+        $pattern = "/web_raidy_post_{$post_id}_.*\\.md$/";
         
         if (!file_exists($cache_dir)) {
             return false;
@@ -133,7 +133,7 @@ class Cacher {
             }
         }
         
-        return $deleted > 0 || !glob($cache_dir . "/raidy_post_{$post_id}_*.md");
+        return $deleted > 0 || !glob($cache_dir . "/web_raidy_post_{$post_id}_*.md");
     }
     
     /**
@@ -165,7 +165,7 @@ class Cacher {
         $this->delete_cache($post_id);
         
         // Use converter to get markdown
-        require_once __DIR__ . '/class-raidy-converter.php';
+        require_once __DIR__ . '/class-web-raidy-converter.php';
         $converter = new Converter();
         
         return $converter->convert_to_markdown($post_id);

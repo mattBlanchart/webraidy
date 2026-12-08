@@ -3,7 +3,7 @@ vendor/
 composer.lock
 
 # Cache files (generated at runtime)
-wp-content/cache/raidy/
+wp-content/cache/web-raidy/
 
 # IDE and editor files
 .idea/

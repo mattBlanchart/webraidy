@@ -1,16 +1,16 @@
 <?php
 /**
- * Installation script for rAidy plugin.
+ * Installation script for Web-rAIdy plugin.
  */
 
 defined('ABSPATH') || exit;
 
 /**
- * Install rAidy plugin.
+ * Install Web-rAIdy plugin.
  */
-function raidy_install() {
+function web_raidy_install() {
     // Create cache directory
-    $cache_dir = WP_CONTENT_DIR . '/cache/raidy';
+    $cache_dir = WP_CONTENT_DIR . '/cache/web-raidy';
     
     if (!file_exists($cache_dir)) {
         wp_mkdir_p($cache_dir);
@@ -22,34 +22,38 @@ function raidy_install() {
     }
     
     // Set default options
-    raidy_set_default_options();
+    web_raidy_set_default_options();
     
     // Register rewrite rules
-    raidy_register_rewrite_rules();
+    web_raidy_register_rewrite_rules();
     
     // Flush rewrite rules
     flush_rewrite_rules();
+    update_option('web_raidy_rewrite_version', '3', false);
 }
 
 /**
- * Uninstall rAidy plugin.
+ * Uninstall Web-rAIdy plugin.
  */
-function raidy_uninstall() {
+function web_raidy_uninstall() {
     // Clear cache directory
-    $cache_dir = WP_CONTENT_DIR . '/cache/raidy';
+    $cache_dir = WP_CONTENT_DIR . '/cache/web-raidy';
     
     if (file_exists($cache_dir)) {
-        raidy_clear_cache_dir($cache_dir);
+        web_raidy_clear_cache_dir($cache_dir);
     }
     
     // Delete options
-    delete_option('raidy_settings');
+    delete_option('web_raidy_settings');
+    delete_option('web_raidy_rewrite_version');
+    delete_option('web_raidy_content_signals');
+    delete_transient('web_raidy_signals_conflict');
 }
 
 /**
  * Set default plugin options.
  */
-function raidy_set_default_options() {
+function web_raidy_set_default_options() {
     $defaults = [
         'enabled' => 1,
         'post_types' => ['post', 'page'],
@@ -58,38 +62,37 @@ function raidy_set_default_options() {
         'cache_version' => '1',
     ];
     
-    if (!get_option('raidy_settings')) {
-        add_option('raidy_settings', $defaults, '', 'no');
+    if (!get_option('web_raidy_settings')) {
+        add_option('web_raidy_settings', $defaults, '', 'no');
     }
 }
 
 /**
- * Register rewrite rules for /llm.txt endpoint.
+ * Register rewrite rules for the /llms.txt endpoint.
  */
-function raidy_register_rewrite_rules() {
-    // llm.txt endpoint
+function web_raidy_register_rewrite_rules() {
     add_rewrite_rule(
-        '^llm\.txt$',
-        'index.php?raidy_llm_manifest=1',
+        '^llms\.txt$',
+        'index.php?web_raidy_llms_txt=1',
         'top'
     );
 }
 
 // Add query vars for our custom endpoints
-add_filter('query_vars', 'raidy_add_query_vars');
+add_filter('query_vars', 'web_raidy_add_query_vars');
 
 /**
  * Add query vars for our custom endpoints.
  */
-function raidy_add_query_vars($vars) {
-    $vars[] = 'raidy_llm_manifest';
+function web_raidy_add_query_vars($vars) {
+    $vars[] = 'web_raidy_llms_txt';
     return $vars;
 }
 
 /**
  * Clear cache directory recursively.
  */
-function raidy_clear_cache_dir($dir) {
+function web_raidy_clear_cache_dir($dir) {
     if (!is_dir($dir)) {
         return;
     }
@@ -100,7 +103,7 @@ function raidy_clear_cache_dir($dir) {
         $path = $dir . '/' . $file;
         
         if (is_dir($path)) {
-            raidy_clear_cache_dir($path);
+            web_raidy_clear_cache_dir($path);
             rmdir($path);
         } else {
             unlink($path);

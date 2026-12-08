@@ -1,4 +1,4 @@
-=== rAidy - LLM Markdown Exposer ===
+=== Web-rAIdy - LLM Markdown Exposer ===
 Contributors: matthieublanchart
 Requires at least: 6.0
 Tested up to: 6.8
@@ -10,15 +10,16 @@ Expose WordPress content as optimized Markdown for LLMs and AI agents, via HTTP 
 
 == Description ==
 
-rAidy exposes your WordPress content (posts, pages and custom post types) as clean, LLM-friendly Markdown using standard HTTP Content Negotiation — no extra URLs or endpoints needed to read a page.
+Web-rAIdy exposes your WordPress content (posts, pages and custom post types) as clean, LLM-friendly Markdown using standard HTTP Content Negotiation — no extra URLs or endpoints needed to read a page.
 
 **Key features:**
 
 * **HTTP Content Negotiation** – serve HTML or Markdown from the same canonical URL
 * **LLM-optimized Markdown** – strips menus, scripts and tracking elements
-* **Smart caching** – stored in `wp-content/cache/raidy/`, invalidated automatically on content changes
-* **`/llm.txt` manifest** – JSON endpoint for global site discovery
-* **HTTP Link headers** – automatic discovery of the Markdown version
+* **Smart caching** – stored in `wp-content/cache/web-raidy/`, invalidated automatically on content changes
+* **`/llms.txt` index** – Markdown index of the 100 most recent public, unprotected items
+* **HTTP Link headers** – discovery of the index and Markdown version
+* **Content Signals** – configurable content-use preferences in the virtual robots.txt
 
 **How it works:**
 
@@ -26,15 +27,24 @@ rAidy exposes your WordPress content (posts, pages and custom post types) as cle
    `curl https://example.com/articles/my-post`
 2. An `Accept: text/markdown` header returns optimized Markdown:
    `curl -H "Accept: text/markdown" https://example.com/articles/my-post`
-3. The site manifest lists all exposed content:
-   `curl https://example.com/llm.txt`
+3. The Markdown index lists recent public content:
+   `curl https://example.com/llms.txt`
+Index links use the `web_raidy_format=markdown` query parameter to serve Markdown directly.
+The regular URLs also support the `Accept: text/markdown` header.
+Content Signals can be configured under Settings → Web-rAIdy. By default no preference is
+published. The plugin does not add bot access rules or edit a physical robots.txt.
+If another Content-signal directive is present, the plugin does not add conflicting signals.
+Check the public robots.txt after saving; site or server caches may need clearing.
+Content Signals express voluntary preferences and do not enforce access restrictions.
 
 == Installation ==
 
-1. Copy the `raidy` folder into `wp-content/plugins/`.
+1. Copy the `web-raidy` folder into `wp-content/plugins/`.
 2. Activate the plugin in WordPress.
 3. Run `composer install` inside the plugin folder to install dependencies.
-4. Configure settings under **Settings → rAidy**.
+4. Configure settings under **Settings → Web-rAIdy**.
+
+Previous settings are not migrated and must be configured again after installation.
 
 **Requirements:** PHP 8.1+ and Composer (for `league/html-to-markdown`).
 
@@ -46,7 +56,7 @@ No. Content stays at its canonical URL; only the response format changes based o
 
 = Which content types are exposed? =
 
-Posts and pages by default. You can add custom post types from **Settings → rAidy**. Only published content is exposed, respecting WordPress permissions.
+Posts and pages by default. You can add custom post types from **Settings → Web-rAIdy**. Only published content is exposed, respecting WordPress permissions.
 
 == Changelog ==
 

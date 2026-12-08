@@ -1,9 +1,9 @@
 <?php
 /**
- * Content negotiator for rAidy plugin.
+ * Content negotiator for Web-rAIdy plugin.
  */
 
-namespace Raidy;
+namespace WebRaidy;
 
 defined('ABSPATH') || exit;
 
@@ -20,7 +20,7 @@ class Content_Negotiator {
         add_action('template_redirect', [$this, 'check_accept_header'], 0);
         
         // Handle the Markdown output
-        add_action('raidy_output_markdown', [$this, 'output_markdown_content']);
+        add_action('web_raidy_output_markdown', [$this, 'output_markdown_content']);
     }
     
     /**
@@ -34,16 +34,20 @@ class Content_Negotiator {
             return;
         }
         
-        // Only for singular posts/pages
-        if (!is_singular(['post', 'page'])) {
+        $settings = web_raidy_get_settings();
+        if (empty($settings['enabled'])) {
+            return;
+        }
+
+        if (!is_singular(web_raidy_get_allowed_post_types()) && !(is_front_page() && is_home())) {
             return;
         }
         
         // Get Accept header
         $accept_header = isset($_SERVER['HTTP_ACCEPT']) ? $_SERVER['HTTP_ACCEPT'] : '';
         
-        // Check if text/markdown is requested
-        if (!$this->is_markdown_requested($accept_header)) {
+        $explicit_markdown = isset($_GET['web_raidy_format']) && $_GET['web_raidy_format'] === 'markdown';
+        if (!$explicit_markdown && !$this->is_markdown_requested($accept_header)) {
             return;
         }
         
@@ -51,7 +55,7 @@ class Content_Negotiator {
         remove_action('template_redirect', [$this, 'check_accept_header'], 0);
         
         // Output Markdown
-        do_action_ref_array('raidy_output_markdown', [&$wp_query]);
+        do_action_ref_array('web_raidy_output_markdown', [&$wp_query]);
         
         exit;
     }
@@ -68,22 +72,21 @@ class Content_Negotiator {
             return false;
         }
         
-        // Check for text/markdown in Accept header
-        $accept_values = explode(',', $accept_header);
-        
-        foreach ($accept_values as $value) {
-            $value = trim($value);
-            
-            // Check for exact match or wildcard
-            if (strpos($value, 'text/markdown') !== false) {
-                return true;
-            }
-            
-            // Handle q-values (quality values) to prioritize preferred types
+        foreach (explode(',', $accept_header) as $value) {
             $parts = explode(';', $value);
-            $mime_type = trim($parts[0]);
-            
-            if ($mime_type === 'text/markdown') {
+            if (strtolower(trim(array_shift($parts))) !== 'text/markdown') {
+                continue;
+            }
+
+            $quality = 1.0;
+            foreach ($parts as $part) {
+                if (preg_match('/^\s*q\s*=/i', $part)) {
+                    $quality = preg_match('/^\s*q\s*=\s*(0(?:\.\d{0,3})?|1(?:\.0{0,3})?)\s*$/i', $part, $match)
+                        ? (float) $match[1] : 0.0;
+                    break;
+                }
+            }
+            if ($quality > 0) {
                 return true;
             }
         }
@@ -97,6 +100,12 @@ class Content_Negotiator {
     public function output_markdown_content() {
         global $post, $wp_query;
         
+        if (is_front_page() && is_home()) {
+            $this->send_markdown_headers();
+            echo $this->get_home_markdown($wp_query);
+            return;
+        }
+
         // Verify we have a valid post
         if (!$post || !isset($post->ID)) {
             status_header(404);
@@ -117,6 +126,9 @@ class Content_Negotiator {
         
         // Send headers
         $this->send_markdown_headers($markdown_length);
+        if (!empty($post->post_password)) {
+            header('Cache-Control: private, no-store, max-age=0, must-revalidate');
+        }
         
         // Output content
         echo $markdown;
@@ -141,13 +153,13 @@ class Content_Negotiator {
         }
         
         // Check post type visibility
-        $allowed_types = raidy_get_allowed_post_types();
+        $allowed_types = web_raidy_get_allowed_post_types();
         if (!in_array($post->post_type, $allowed_types)) {
             return false;
         }
         
         // Private posts require proper authentication
-        if ($post->post_password && !raidy_user_can_view_password_protected($post_id)) {
+        if (post_password_required($post)) {
             return false;
         }
         
@@ -161,14 +173,14 @@ class Content_Negotiator {
      * @return string Markdown content.
      */
     private function get_markdown_content($post_id) {
-        require_once __DIR__ . '/class-raidy-cacher.php';
-        require_once __DIR__ . '/class-raidy-converter.php';
+        require_once __DIR__ . '/class-web-raidy-cacher.php';
+        require_once __DIR__ . '/class-web-raidy-converter.php';
         
         $cacher = new Cacher();
         $converter = new Converter();
         
-        // Check cache
-        if ($cacher->has_cache($post_id)) {
+        $settings = web_raidy_get_settings();
+        if ($settings['cache_enabled'] && $cacher->has_cache($post_id)) {
             $markdown = $cacher->get_cache($post_id);
             
             if ($markdown) {
@@ -180,23 +192,55 @@ class Content_Negotiator {
         $markdown = $converter->convert_to_markdown($post_id);
         
         // Save to cache if enabled
-        $settings = raidy_get_settings();
         if ($settings['cache_enabled']) {
             $cacher->save_cache($post_id, $markdown);
         }
         
         return $markdown;
     }
+
+    /**
+     * Render the public posts shown on a blog homepage.
+     */
+    private function get_home_markdown($query) {
+        $title = web_raidy_markdown_text(get_bloginfo('name'));
+        $description = web_raidy_markdown_text(get_bloginfo('description'));
+        $lines = ['# ' . $title];
+        if ($description !== '') {
+            $lines[] = '> ' . $description;
+        }
+
+        foreach ($query->posts as $post) {
+            $type = get_post_type_object($post->post_type);
+            if ($post->post_status !== 'publish' || !empty($post->post_password) ||
+                !$type || !$type->publicly_queryable ||
+                !in_array($post->post_type, web_raidy_get_allowed_post_types(), true)) {
+                continue;
+            }
+
+            $title = web_raidy_markdown_text(get_the_title($post->ID));
+            $url = web_raidy_markdown_url(get_permalink($post->ID));
+            if ($title !== '' && $url !== '') {
+                $lines[] = '- [' . $title . '](' . $url . ')';
+            }
+        }
+
+        return implode("\n\n", $lines) . "\n";
+    }
     
     /**
      * Send appropriate headers for Markdown response.
      */
     private function send_markdown_headers($content_length = null) {
+        foreach (['Content-Encoding', 'Content-Range', 'ETag', 'Last-Modified'] as $header) {
+            header_remove($header);
+        }
+
         // Content type
         header('Content-Type: text/markdown; charset=UTF-8');
         
         // Vary header - important for caching
-        header('Vary: Accept');
+        header('Vary: Accept', false);
         
         // Disable caching by default (can be overridden by cache plugins)
         header('Cache-Control: no-cache, must-revalidate');
@@ -214,8 +258,8 @@ class Content_Negotiator {
  *
  * @return array Array of allowed post type slugs.
  */
-function raidy_get_allowed_post_types() {
-    $settings = raidy_get_settings();
+function web_raidy_get_allowed_post_types() {
+    $settings = web_raidy_get_settings();
     
     if (isset($settings['post_types']) && is_array($settings['post_types'])) {
         return $settings['post_types'];
@@ -231,9 +275,33 @@ function raidy_get_allowed_post_types() {
  * @param int $post_id Post ID.
  * @return bool True if can view, false otherwise.
  */
-function raidy_user_can_view_password_protected($post_id) {
-    return isset($_COOKIE['wp-postpass_' . COOKIEHASH]) &&
-           $_COOKIE['wp-postpass_' . COOKIEHASH] === $post_id;
+function web_raidy_user_can_view_password_protected($post_id) {
+    return !post_password_required($post_id);
+}
+
+/**
+ * Format a single line of text for Markdown.
+ */
+function web_raidy_markdown_text($text) {
+    $text = html_entity_decode(wp_strip_all_tags($text, true), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    $text = preg_replace('/\s+/u', ' ', trim($text));
+    return str_replace(
+        ['\\', '[', ']', '*', '_', '`', '<', '>'],
+        ['\\\\', '\\[', '\\]', '\\*', '\\_', '\\`', '\\<', '\\>'],
+        $text
+    );
+}
+
+/**
+ * Format a URL for a Markdown link.
+ */
+function web_raidy_markdown_url($url) {
+    $url = esc_url_raw($url, ['http', 'https']);
+    if ($url === '') {
+        return '';
+    }
+
+    return str_replace(['(', ')'], ['%28', '%29'], add_query_arg('web_raidy_format', 'markdown', $url));
 }
 
 /**
@@ -241,7 +309,7 @@ function raidy_user_can_view_password_protected($post_id) {
  *
  * @return array Plugin settings.
  */
-function raidy_get_settings() {
+function web_raidy_get_settings() {
     $defaults = [
         'enabled' => 1,
         'post_types' => ['post', 'page'],
@@ -250,7 +318,7 @@ function raidy_get_settings() {
         'cache_version' => '1',
     ];
     
-    $settings = get_option('raidy_settings', false);
+    $settings = get_option('web_raidy_settings', false);
     
     if ($settings === false) {
         return $defaults;

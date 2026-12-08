@@ -1,6 +1,6 @@
 <?php
 /**
- * Uninstall script for rAidy plugin.
+ * Uninstall script for Web-rAIdy plugin.
  */
 
 defined('ABSPATH') || exit();
@@ -10,4 +10,4 @@ defined('WP_UNINSTALL_PLUGIN') || exit();
 require_once __DIR__ . '/install.php';
 
 // Run uninstall
-raidy_uninstall();
+web_raidy_uninstall();

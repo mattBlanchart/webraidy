@@ -1,9 +1,9 @@
 <?php
 /**
- * Markdown converter for rAidy plugin.
+ * Markdown converter for Web-rAIdy plugin.
  */
 
-namespace Raidy;
+namespace WebRaidy;
 
 use DOMDocument;
 use DOMXPath;
