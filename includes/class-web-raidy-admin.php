@@ -388,6 +388,7 @@ class Admin {
                         <?php _e('Clear Cache', 'web-raidy'); ?>
                     </button>
                 </form>
+                <?php
             }
             
             // Info box
