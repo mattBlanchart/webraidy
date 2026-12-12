@@ -32,6 +32,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
+          fetch-depth: 0
           persist-credentials: false
 
       - name: Setup PHP
@@ -85,7 +86,6 @@ jobs:
             --no-progress
 
       - name: WordPress Security Standards
-        if: ${{ !cancelled() }}
         run: |
           "$RUNNER_TEMP/tools/vendor/bin/phpcs" \
             --standard=WordPress \
@@ -152,6 +152,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
+          fetch-depth: 0
           persist-credentials: false
 
       - name: Trivy Scan
