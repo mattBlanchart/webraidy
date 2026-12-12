@@ -41,12 +41,11 @@ Content Signals express voluntary preferences and do not enforce access restrict
 
 1. Copy the `web-raidy` folder into `wp-content/plugins/`.
 2. Activate the plugin in WordPress.
-3. Run `composer install` inside the plugin folder to install dependencies.
-4. Configure settings under **Settings → Web-rAIdy**.
+3. Configure settings under **Settings → Web-rAIdy**.
 
 Previous settings are not migrated and must be configured again after installation.
 
-**Requirements:** PHP 8.1+ and Composer (for `league/html-to-markdown`).
+**Requirements:** PHP 8.1+ (no external dependencies: the HTML to Markdown converter is native).
 
 == Frequently Asked Questions ==
 

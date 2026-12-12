@@ -1,120 +1,117 @@
 # Web-rAIdy - LLM Markdown Exposer
 
-**Plugin WordPress** qui expose le contenu de votre site sous forme optimisée pour les LLMs et agents IA, via la négociation de contenu HTTP.
+**WordPress plugin** that exposes your site's content in a format optimized for LLMs and AI agents, via HTTP content negotiation.
 
-## 📋 Fonctionnalités
+## 📋 Features
 
-- **Négociation de contenu HTTP** : Servez HTML ou Markdown à partir de la même URL
-- **Markdown optimisé pour LLM** : Nettoyage des éléments inutiles (menus, scripts, tracking)
-- **Cache intelligente** : Stockage dans `wp-content/cache/web-raidy/`
-- **Découverte des contenus** : Index Markdown `/llms.txt` des 100 contenus publics les plus récents
-- **Headers HTTP Link** : Découverte de l'index et de la version Markdown
-- **Content Signals** : Préférences d'utilisation du contenu dans le `robots.txt` virtuel
+- **HTTP content negotiation**: Serve HTML or Markdown from the same URL
+- **LLM-optimized Markdown**: Strips unnecessary elements (menus, scripts, tracking)
+- **Smart caching**: Stored in `wp-content/cache/web-raidy/`
+- **Content discovery**: `/llms.txt` Markdown index of the 100 most recent public posts
+- **HTTP Link headers**: Discovery of the index and the Markdown version
+- **Content Signals**: Content usage preferences in the virtual `robots.txt`
 
-## 🚀 Exemple d'utilisation
+## 🚀 Usage examples
 
-### Requête HTML (par défaut)
-
-```bash
-curl https://example.com/articles/mon-article
-# Retourne HTML
-```
-
-### Requête Markdown
+### HTML request (default)
 
 ```bash
-curl -H "Accept: text/markdown" https://example.com/articles/mon-article
-# Retourne Markdown optimisé pour LLM
+curl https://example.com/articles/my-article
+# Returns HTML
 ```
 
-### Index du site pour les agents
+### Markdown request
+
+```bash
+curl -H "Accept: text/markdown" https://example.com/articles/my-article
+# Returns LLM-optimized Markdown
+```
+
+### Site index for agents
 
 ```bash
 curl https://example.com/llms.txt
-# Retourne un index Markdown des contenus publics sans mot de passe
+# Returns a Markdown index of public posts without password protection
 ```
 
-Les liens de l'index donnent directement accès au Markdown via le paramètre
-`web_raidy_format=markdown`. La négociation par l'en-tête `Accept` reste disponible
-sur les URL habituelles.
+The links in the index give direct access to the Markdown via the
+`web_raidy_format=markdown` parameter. Negotiation through the `Accept` header
+remains available on regular URLs.
 
 ## 🔧 Installation
 
-1. Copiez le dossier `web-raidy` dans `wp-content/plugins/`
-2. Activez le plugin dans WordPress
-3. Exécutez `composer install` dans le dossier du plugin pour installer les dépendances
-4. Configurez les paramètres dans **Paramètres → Web-rAIdy**
+1. Copy the `web-raidy` folder into `wp-content/plugins/`
+2. Activate the plugin in WordPress
+3. Configure the settings under **Settings → Web-rAIdy**
 
-Les anciens réglages ne sont pas repris : configurez-les à nouveau après l'installation.
+Previous settings are not migrated: configure them again after installation.
 
-### Dépendances
+### Requirements
 
-- PHP 8.1+
-- Composer (pour `league/html-to-markdown`)
+- PHP 8.1+ (no external dependencies: the HTML → Markdown converter is native)
 
 ## 📁 Structure
 
 ```
 web-raidy/
-├── web-raidy.php              # Point d'entrée principal
-├── install.php            # Script d'installation
-├── uninstall.php          # Script de désinstallation
-├── composer.json          # Dépendances Composer
+├── web-raidy.php              # Main entry point
+├── install.php                # Installation script
+├── uninstall.php              # Uninstallation script
 ├── includes/
-│   ├── class-web-raidy-loader.php           # Gestionnaire des hooks
-│   ├── class-web-raidy-cacher.php           # Système de cache
+│   ├── class-web-raidy-loader.php           # Hooks manager
+│   ├── class-web-raidy-cacher.php           # Caching system
 │   ├── class-web-raidy-converter.php        # HTML → Markdown
-│   ├── class-web-raidy-content-negotiator.php  # Négociation HTTP
-│   ├── class-web-raidy-llms-index.php        # Index llms.txt
-│   └── class-web-raidy-admin.php            # Interface admin
+│   ├── class-web-raidy-content-negotiator.php  # HTTP negotiation
+│   ├── class-web-raidy-llms-index.php        # llms.txt index
+│   └── class-web-raidy-admin.php            # Admin interface
 └── README.md
 ```
 
-## 🔐 Sécurité
+## 🔐 Security
 
-- Seuls les contenus `publish` sont exposés
-- Respect des permissions WordPress
-- Protection contre l'accès direct aux fichiers de cache
-- Échappement de toutes les sorties
+- Only `publish`ed content is exposed
+- WordPress permissions are respected
+- Protection against direct access to cache files
+- All output is escaped
 
 ## 📝 Configuration
 
-### Types de contenu
+### Content types
 
-Par défaut, les articles et pages sont exposés. Vous pouvez ajouter vos Custom Post Types dans les paramètres.
+By default, posts and pages are exposed. You can add your Custom Post Types in the settings.
 
 ### Cache
 
-Le cache est activé par défaut et s'invalid automatiquement lors des modifications.
+The cache is enabled by default and invalidates automatically on updates.
 
-### Découverte et accès
+### Discovery and access
 
-- `/llms.txt` fournit un index Markdown limité aux 100 contenus publics les plus récents
-  des types configurés, hors contenus protégés par mot de passe.
-- La négociation Markdown fonctionne pour les contenus individuels configurés et la
-  page d'accueil affichant les derniers articles.
+- `/llms.txt` provides a Markdown index limited to the 100 most recent public posts
+  of the configured types, excluding password-protected content.
+- Markdown negotiation works for configured individual content and for the
+  home page displaying the latest posts.
 
 ### Content Signals
 
-Dans **Paramètres → Web-rAIdy**, choisissez indépendamment les préférences pour la
-recherche, l'utilisation du contenu dans les réponses IA et l'entraînement des modèles.
-Chaque choix est initialement « sans préférence ». Les valeurs sélectionnées sont
-ajoutées au `robots.txt` généré par WordPress, sans modifier les règles existantes.
+Under **Settings → Web-rAIdy**, choose independently the preferences for
+search, content usage in AI answers, and model training.
+Each choice is initially "no preference". The selected values are
+added to the `robots.txt` generated by WordPress, without modifying existing rules.
 
-Si un fichier physique `robots.txt` est servi à la place, le plugin ne peut pas le
-modifier. Si une directive `Content-signal` existe déjà dans la réponse générée,
-les signaux du plugin ne sont pas ajoutés afin d'éviter les contradictions.
-Vérifiez le `robots.txt` public après enregistrement et videz le cache si nécessaire.
-Les signaux expriment des préférences volontaires : ils ne bloquent pas les robots.
+If a physical `robots.txt` file is served instead, the plugin cannot
+modify it. If a `Content-signal` directive already exists in the generated response,
+the plugin's signals are not added to avoid contradictions.
+Check the public `robots.txt` after saving and clear the cache if necessary.
+The signals express voluntary preferences: they do not block crawlers.
 
 ### Tests
 
-Avec PHP 8.1 ou ultérieur : `php tests/agent-readiness-test.php`.
+With PHP 8.1 or later: `php tests/agent-readiness-test.php`.
 
-## 🤝 Auteur
+## 🤝 Author
 
-Développé par [Matthieu Blanchart](https://www.linkedin.com/in/matthieublanchart/) pour la communauté WordPress avec ❤️
+Developed by [Matthieu Blanchart](https://www.linkedin.com/in/matthieublanchart/) for the WordPress community with ❤️
 
 ## 📄 License
 
-GPL v2 ou ultérieure
+GPL v2 or later

@@ -1,7 +1,3 @@
-# Dependencies
-vendor/
-composer.lock
-
 # Cache files (generated at runtime)
 wp-content/cache/web-raidy/
 
