@@ -6,6 +6,7 @@
  * Author: Matthieu Blanchart
  * Author URI: https://www.linkedin.com/in/matthieublanchart/
  * Text Domain: web-raidy
+ * Requires PHP: 8.1
  * License: GPL v2 or later
  * License URI: https://www.gnu.org/licenses/gpl-2.0.html
  */
