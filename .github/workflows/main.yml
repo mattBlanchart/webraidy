@@ -1,0 +1,151 @@
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PHP_VERSION: '8.1'
+
+jobs:
+
+  # ==========================================
+  # PHP QUALITY & WORDPRESS SECURITY
+  # ==========================================
+
+  quality:
+    name: PHP Quality
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ env.PHP_VERSION }}
+          tools: composer:v2
+          coverage: none
+
+      - name: PHP Syntax Check
+        run: |
+          find . -type f -name '*.php' \
+            -not -path './vendor/*' \
+            -not -path './.git/*' \
+            -print0 | xargs -0 -r -n1 php -l
+
+      - name: Install Analysis Tools
+        run: |
+          mkdir -p "$RUNNER_TEMP/tools"
+
+          echo '{}' > "$RUNNER_TEMP/tools/composer.json"
+
+          composer --working-dir="$RUNNER_TEMP/tools" \
+            config allow-plugins.dealerdirect/phpcodesniffer-composer-installer true
+
+          composer --working-dir="$RUNNER_TEMP/tools" \
+            require --dev --no-interaction \
+            phpstan/phpstan \
+            szepeviktor/phpstan-wordpress \
+            wp-coding-standards/wpcs \
+            dealerdirect/phpcodesniffer-composer-installer
+
+      - name: PHPStan WordPress
+        run: |
+          cat > "$RUNNER_TEMP/phpstan.neon" <<EOF
+          includes:
+              - $RUNNER_TEMP/tools/vendor/szepeviktor/phpstan-wordpress/extension.neon
+          parameters:
+              level: 5
+              paths:
+                  - $GITHUB_WORKSPACE
+              excludePaths:
+                  analyse:
+                      - $GITHUB_WORKSPACE/tests/*
+                      - $GITHUB_WORKSPACE/vendor/*
+          EOF
+
+          "$RUNNER_TEMP/tools/vendor/bin/phpstan" analyse \
+            --configuration="$RUNNER_TEMP/phpstan.neon" \
+            --memory-limit=512M \
+            --no-progress
+
+      - name: WordPress Security Standards
+        if: ${{ !cancelled() }}
+        run: |
+          "$RUNNER_TEMP/tools/vendor/bin/phpcs" \
+            --standard=WordPress \
+            --sniffs=WordPress.Security.EscapeOutput,WordPress.Security.ValidatedSanitizedInput,WordPress.Security.NonceVerification,WordPress.DB.PreparedSQL \
+            --extensions=php \
+            --ignore="*/vendor/*,*/tests/*" \
+            -p .
+
+  # ==========================================
+  # SONARQUBE CLOUD
+  # ==========================================
+
+  sonarqube:
+    name: SonarQube Cloud
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    if: >
+      github.event_name != 'pull_request' ||
+      github.event.pull_request.head.repo.full_name == github.repository
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: SonarQube Analysis
+        uses: SonarSource/sonarqube-scan-action@v6
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        with:
+          args: >
+            -Dsonar.projectKey=${{ vars.SONAR_PROJECT_KEY }}
+            -Dsonar.organization=${{ vars.SONAR_ORGANIZATION }}
+            -Dsonar.sources=.
+            -Dsonar.exclusions=vendor/**,tests/**
+            -Dsonar.qualitygate.wait=true
+
+  # ==========================================
+  # SECURITY
+  # ==========================================
+
+  security:
+    name: Trivy Security
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Trivy Scan
+        run: |
+          docker run --rm \
+            -v "$PWD:/project:ro" \
+            aquasec/trivy:latest \
+            fs \
+            --scanners secret,misconfig \
+            --severity HIGH,CRITICAL \
+            --format json \
+            --exit-code 1 \
+            /project > "$RUNNER_TEMP/trivy.json"
