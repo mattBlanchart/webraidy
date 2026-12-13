@@ -568,57 +568,6 @@ class Converter {
     }
     
     /**
-     * Get inner HTML of a node.
-     *
-     * @param \DOMNode $node The parent node.
-     * @return string Inner HTML.
-     */
-    private function get_inner_html($node) {
-        $html = '';
-        foreach ($node->childNodes as $child) {
-            $html .= $this->dom_node_to_html($child);
-        }
-        return trim($html);
-    }
-    
-    /**
-     * Convert DOM node to HTML string.
-     *
-     * @param \DOMNode $node The node.
-     * @return string HTML representation.
-     */
-    private function dom_node_to_html($node) {
-        if ($node->nodeType === XML_TEXT_NODE) {
-            return $this->normalize_text($node->textContent);
-        }
-        
-        if (!$node instanceof \DOMElement) {
-            return '';
-        }
-        
-        $tag = strtolower($node->tagName);
-        $attributes = '';
-        
-        if ($node->hasAttributes()) {
-            foreach ($node->attributes as $attr) {
-                $value = htmlspecialchars($attr->nodeValue, ENT_QUOTES, 'UTF-8');
-                $attributes .= " {$attr->nodeName}=\"{$value}\"";
-            }
-        }
-        
-        $inner_html = '';
-        foreach ($node->childNodes as $child) {
-            $inner_html .= $this->dom_node_to_html($child);
-        }
-        
-        if (in_array($tag, ['br', 'img', 'hr'])) {
-            return "<{$tag}{$attributes}>";
-        }
-        
-        return "<{$tag}{$attributes}>{$inner_html}</{$tag}>";
-    }
-    
-    /**
      * Normalize text for markdown output.
      *
      * @param string $text Input text.
@@ -659,7 +608,7 @@ class Converter {
         
         // Avoid duplicating the title if the content already starts with an identical H1.
         $lines = explode("\n", $markdown);
-        if (!empty($lines) && trim($lines[0]) === '# ' . trim($title)) {
+        if (trim($lines[0]) === '# ' . trim($title)) {
             array_shift($lines);
             while (!empty($lines) && trim($lines[0]) === '') {
                 array_shift($lines);
@@ -671,7 +620,7 @@ class Converter {
         $output[] = '';
         
         // Author info
-        $author_id = $post->post_author;
+        $author_id = (int) $post->post_author;
         $author_name = get_the_author_meta('display_name', $author_id);
         if ($author_name) {
             $output[] = "**Auteur :** {$author_name}";
