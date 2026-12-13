@@ -47,7 +47,7 @@ class Content_Negotiator {
         $accept_header = isset($_SERVER['HTTP_ACCEPT']) ? sanitize_text_field(wp_unslash($_SERVER['HTTP_ACCEPT'])) : '';
         
         // Read-only format negotiation via query string; no state change, so no nonce is required.
-        // phpcs:ignore WordPress.Security.NonceVerification.Missing -- The sniff also covers read-only GET flags; nothing here processes form data or changes state.
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only GET flag for format negotiation; WPCS emits this warning for any $_GET read outside a nonce-verified form handler, but nothing here processes form data or changes state.
         $explicit_markdown = isset($_GET['web_raidy_format']) && $_GET['web_raidy_format'] === 'markdown';
         if (!$explicit_markdown && !$this->is_markdown_requested($accept_header)) {
             return;

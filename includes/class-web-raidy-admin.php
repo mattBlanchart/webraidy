@@ -380,7 +380,7 @@ class Admin {
             if (current_user_can('manage_options')) {
                 ?>
                 <?php
-                // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Read-only success flag set by a redirect; no form data is processed here.
+                // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only success flag set by a redirect; WPCS warns on any $_GET read outside a nonce-verified form handler, but no form data is processed here.
                 $cache_cleared = isset($_GET['cache_cleared']);
                 ?>
                 <?php if ($cache_cleared) : ?>
