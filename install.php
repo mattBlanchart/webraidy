@@ -63,7 +63,7 @@ function web_raidy_set_default_options() {
     ];
     
     if (!get_option('web_raidy_settings')) {
-        add_option('web_raidy_settings', $defaults, '', 'no');
+        add_option('web_raidy_settings', $defaults, '', false);
     }
 }
 

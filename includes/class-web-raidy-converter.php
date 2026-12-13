@@ -76,103 +76,138 @@ class Converter {
         $xpath = new DOMXPath($dom);
         
         // Remove script tags
-        $script_tags = $xpath->query('//script');
+        $script_tags = $xpath->query('//script') ?: [];
         foreach ($script_tags as $tag) {
-            $tag->parentNode->removeChild($tag);
-        }
-        
-        // Remove style tags
-        $style_tags = $xpath->query('//style');
-        foreach ($style_tags as $tag) {
-            $tag->parentNode->removeChild($tag);
-        }
-        
-        // Remove noscript
-        $noscript_tags = $xpath->query('//noscript');
-        foreach ($noscript_tags as $tag) {
-            $tag->parentNode->removeChild($tag);
-        }
-        
-        // Remove nav elements (navigation menus)
-        $nav_tags = $xpath->query('//nav');
-        foreach ($nav_tags as $tag) {
-            $tag->parentNode->removeChild($tag);
-        }
-        
-        // Remove header and footer in main content
-        $header_tags = $xpath->query('//header');
-        foreach ($header_tags as $tag) {
-            $classes = $tag->getAttribute('class');
-            if (strpos($classes, 'site-header') === false && strpos($classes, 'entry-header') === false) {
+            if ($tag instanceof \DOMElement && $tag->parentNode instanceof \DOMNode) {
                 $tag->parentNode->removeChild($tag);
             }
         }
         
-        $footer_tags = $xpath->query('//footer');
+        // Remove style tags
+        $style_tags = $xpath->query('//style') ?: [];
+        foreach ($style_tags as $tag) {
+            if ($tag instanceof \DOMElement && $tag->parentNode instanceof \DOMNode) {
+                $tag->parentNode->removeChild($tag);
+            }
+        }
+        
+        // Remove noscript
+        $noscript_tags = $xpath->query('//noscript') ?: [];
+        foreach ($noscript_tags as $tag) {
+            if ($tag instanceof \DOMElement && $tag->parentNode instanceof \DOMNode) {
+                $tag->parentNode->removeChild($tag);
+            }
+        }
+        
+        // Remove nav elements (navigation menus)
+        $nav_tags = $xpath->query('//nav') ?: [];
+        foreach ($nav_tags as $tag) {
+            if ($tag instanceof \DOMElement && $tag->parentNode instanceof \DOMNode) {
+                $tag->parentNode->removeChild($tag);
+            }
+        }
+        
+        // Remove header and footer in main content
+        $header_tags = $xpath->query('//header') ?: [];
+        foreach ($header_tags as $tag) {
+            if (!$tag instanceof \DOMElement || !$tag->parentNode instanceof \DOMNode) {
+                continue;
+            }
+            $parent = $tag->parentNode;
+            $classes = $tag->getAttribute('class');
+            if (strpos($classes, 'site-header') === false && strpos($classes, 'entry-header') === false) {
+                $parent->removeChild($tag);
+            }
+        }
+        
+        $footer_tags = $xpath->query('//footer') ?: [];
         foreach ($footer_tags as $tag) {
+            if (!$tag instanceof \DOMElement || !$tag->parentNode instanceof \DOMNode) {
+                continue;
+            }
+            $parent = $tag->parentNode;
             $classes = $tag->getAttribute('class');
             if (strpos($classes, 'site-footer') === false && strpos($classes, 'entry-footer') === false) {
-                $tag->parentNode->removeChild($tag);
+                $parent->removeChild($tag);
             }
         }
         
         // Remove aside elements (sidebars)
-        $aside_tags = $xpath->query('//aside');
+        $aside_tags = $xpath->query('//aside') ?: [];
         foreach ($aside_tags as $tag) {
-            $tag->parentNode->removeChild($tag);
+            if ($tag instanceof \DOMElement && $tag->parentNode instanceof \DOMNode) {
+                $tag->parentNode->removeChild($tag);
+            }
         }
         
         // Remove comment-related elements
-        $comment_tags = $xpath->query('//*[@id="comments" or @class="comments"]');
+        $comment_tags = $xpath->query('//*[@id="comments" or @class="comments"]') ?: [];
         foreach ($comment_tags as $tag) {
-            $tag->parentNode->removeChild($tag);
+            if ($tag instanceof \DOMElement && $tag->parentNode instanceof \DOMNode) {
+                $tag->parentNode->removeChild($tag);
+            }
         }
         
         // Remove elements with class containing tracking/ad
-        $all_elements = $xpath->query('//*');
+        $all_elements = $xpath->query('//*') ?: [];
         foreach ($all_elements as $element) {
+            if (!$element instanceof \DOMElement || !$element->parentNode instanceof \DOMNode) {
+                continue;
+            }
+            $parent = $element->parentNode;
             $classes = $element->getAttribute('class');
             if (strpos($classes, 'ad') !== false || 
                 strpos($classes, 'tracking') !== false ||
                 strpos($classes, 'analytics') !== false ||
                 strpos($classes, 'social-share') !== false ||
                 strpos($classes, 'share') !== false) {
-                $element->parentNode->removeChild($element);
+                $parent->removeChild($element);
             }
         }
         
         // Convert <img> tags to Markdown format
-        $images = $xpath->query('//img');
+        $images = $xpath->query('//img') ?: [];
         foreach ($images as $image) {
+            if (!$image instanceof \DOMElement || !$image->parentNode instanceof \DOMNode) {
+                continue;
+            }
+            $parent = $image->parentNode;
             $alt = $image->getAttribute('alt') ?: '';
             $src = $image->getAttribute('src') ?: '';
             
             if (!empty($src)) {
                 // Create markdown image tag
                 $new_node = $dom->createTextNode("![$alt]($src)");
-                $image->parentNode->replaceChild($new_node, $image);
+                $parent->replaceChild($new_node, $image);
             } else {
-                $image->parentNode->removeChild($image);
+                $parent->removeChild($image);
             }
         }
         
         // Convert <a> tags (links) to keep href
-        $links = $xpath->query('//a[@href]');
+        $links = $xpath->query('//a[@href]') ?: [];
         foreach ($links as $link) {
+            if (!$link instanceof \DOMElement || !$link->parentNode instanceof \DOMNode) {
+                continue;
+            }
+            $parent = $link->parentNode;
             $text = $this->get_element_text($link);
             $href = $link->getAttribute('href');
             
             if (!empty($href)) {
                 // Create markdown link tag
                 $new_node = $dom->createTextNode("[{$text}]({$href})");
-                $link->parentNode->replaceChild($new_node, $link);
+                $parent->replaceChild($new_node, $link);
             } else {
                 // Remove links without href but keep text content
                 while ($link->hasChildNodes()) {
                     $child = $link->firstChild;
-                    $link->parentNode->insertBefore($child, $link);
+                    if (!$child instanceof \DOMNode) {
+                        break;
+                    }
+                    $parent->insertBefore($child, $link);
                 }
-                $link->parentNode->removeChild($link);
+                $parent->removeChild($link);
             }
         }
         
@@ -191,7 +226,7 @@ class Converter {
         foreach ($element->childNodes as $child) {
             if ($child->nodeType === XML_TEXT_NODE) {
                 $text .= $child->textContent;
-            } elseif ($child->nodeType === XML_ELEMENT_NODE) {
+            } elseif ($child instanceof \DOMElement) {
                 $text .= $this->get_element_text($child);
             }
         }
@@ -242,7 +277,7 @@ class Converter {
             return $this->normalize_text($node->textContent);
         }
         
-        if ($node->nodeType !== XML_ELEMENT_NODE) {
+        if (!$node instanceof \DOMElement) {
             return '';
         }
         
@@ -307,7 +342,7 @@ class Converter {
             case 'ol':
                 $items = [];
                 foreach ($node->childNodes as $child) {
-                    if ($child->nodeType === XML_ELEMENT_NODE && strtolower($child->tagName) === 'li') {
+                    if ($child instanceof \DOMElement && strtolower($child->tagName) === 'li') {
                         $item_text = trim($this->process_children($child));
                         if (!empty($item_text)) {
                             $items[] = $item_text;
@@ -421,7 +456,7 @@ class Converter {
      */
     private function contains_block_child($node) {
         foreach ($node->childNodes as $child) {
-            if ($child->nodeType === XML_ELEMENT_NODE && $this->is_block_tag(strtolower($child->tagName))) {
+            if ($child instanceof \DOMElement && $this->is_block_tag(strtolower($child->tagName))) {
                 return true;
             }
         }
@@ -440,7 +475,7 @@ class Converter {
         
         // Collect rows from direct <tr> children and from <thead>/<tbody>/<tfoot> sections.
         foreach ($table->childNodes as $child) {
-            if ($child->nodeType !== XML_ELEMENT_NODE) {
+            if (!$child instanceof \DOMElement) {
                 continue;
             }
             
@@ -453,7 +488,7 @@ class Converter {
                 }
             } elseif (in_array($tag, ['thead', 'tbody', 'tfoot'], true)) {
                 foreach ($child->childNodes as $section_child) {
-                    if ($section_child->nodeType === XML_ELEMENT_NODE && strtolower($section_child->tagName) === 'tr') {
+                    if ($section_child instanceof \DOMElement && strtolower($section_child->tagName) === 'tr') {
                         $row = $this->collect_table_row($section_child);
                         if (!empty($row)) {
                             $rows[] = $row;
@@ -498,7 +533,7 @@ class Converter {
         $cells = [];
         
         foreach ($tr->childNodes as $cell_node) {
-            if ($cell_node->nodeType !== XML_ELEMENT_NODE) {
+            if (!$cell_node instanceof \DOMElement) {
                 continue;
             }
             
@@ -557,7 +592,7 @@ class Converter {
             return $this->normalize_text($node->textContent);
         }
         
-        if ($node->nodeType !== XML_ELEMENT_NODE) {
+        if (!$node instanceof \DOMElement) {
             return '';
         }
         
