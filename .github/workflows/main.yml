@@ -16,6 +16,8 @@ concurrency:
 
 env:
   PHP_VERSION: '8.1'
+  PHP_TEST_FILE: tests/agent-readiness-test.php
+  XDEBUG_VERSION: '3.4.0'
 
 jobs:
 
@@ -28,19 +30,47 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
+    container:
+      image: php:8.1-cli
+
     steps:
       - name: Checkout
-        uses: actions/checkout@v7 # v4.3.1
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Setup PHP
-        uses: shivammathur/setup-php@v2
-        with:
-          php-version: ${{ env.PHP_VERSION }}
-          tools: composer:v2
-          coverage: none
+      - name: Install System Dependencies
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            git unzip curl libxml2-dev
+
+          for extension in dom simplexml xmlwriter xmlreader; do
+            if ! php -m | grep -iq "^${extension}$"; then
+              docker-php-ext-install "$extension"
+            fi
+          done
+
+      - name: Install Composer
+        run: |
+          curl -fsSL https://getcomposer.org/installer \
+            -o /tmp/composer-setup.php
+
+          EXPECTED="$(curl -fsSL https://composer.github.io/installer.sig)"
+          ACTUAL="$(php -r "echo hash_file('sha384', '/tmp/composer-setup.php');")"
+
+          if [ "$EXPECTED" != "$ACTUAL" ]; then
+            echo "Invalid Composer installer signature"
+            exit 1
+          fi
+
+          php /tmp/composer-setup.php \
+            --2 \
+            --install-dir=/usr/local/bin \
+            --filename=composer
+
+          rm /tmp/composer-setup.php
 
       - name: PHP Syntax Check
         run: |
@@ -50,6 +80,8 @@ jobs:
             -print0 | xargs -0 -r -n1 php -l
 
       - name: Install Analysis Tools
+        env:
+          COMPOSER_ALLOW_SUPERUSER: '1'
         run: |
           mkdir -p "$RUNNER_TEMP/tools"
 
@@ -95,7 +127,43 @@ jobs:
             -p .
 
   # ==========================================
-  # SONARQUBE CLOUD
+  # PHP COMPATIBILITY TESTS
+  # ==========================================
+
+  tests:
+    name: PHP Tests (${{ matrix.php }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.1', '8.2', '8.3', '8.4', '8.5']
+
+    container:
+      image: php:${{ matrix.php }}-cli
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: PHP Version
+        run: php -v
+
+      - name: PHP Syntax Check
+        run: |
+          find . -type f -name '*.php' \
+            -not -path './vendor/*' \
+            -not -path './.git/*' \
+            -print0 | xargs -0 -r -n1 php -l
+
+      - name: Run PHP Tests
+        run: php "$PHP_TEST_FILE"
+
+  # ==========================================
+  # SONARQUBE CLOUD & CODE COVERAGE
   # ==========================================
 
   sonarqube:
@@ -113,10 +181,39 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v7 # v4.3.1
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
           persist-credentials: false
+
+      - name: Build PHP Coverage Image
+        run: |
+          docker build \
+            --build-arg PHP_VERSION="$PHP_VERSION" \
+            --build-arg XDEBUG_VERSION="$XDEBUG_VERSION" \
+            -t webraidy-coverage:ci - <<'EOF'
+          ARG PHP_VERSION
+          FROM php:${PHP_VERSION}-cli
+
+          ARG XDEBUG_VERSION
+
+          RUN pecl install xdebug-${XDEBUG_VERSION} \
+              && docker-php-ext-enable xdebug
+          EOF
+
+      - name: Run Tests with Xdebug
+        run: |
+          docker run --rm \
+            --user "$(id -u):$(id -g)" \
+            -v "$GITHUB_WORKSPACE:/project" \
+            -w /project \
+            -e XDEBUG_MODE=coverage \
+            webraidy-coverage:ci \
+            php tests/coverage.php "$PHP_TEST_FILE"
+
+      - name: Verify Coverage Report
+        run: |
+          test -s coverage.xml
 
       - name: Cache SonarQube packages
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
@@ -136,10 +233,21 @@ jobs:
             -Dsonar.organization=${{ steps.auth.outputs.organization }}
             -Dsonar.projectKey=${{ steps.auth.outputs.project-key }}
             -Dsonar.sources=.
-            -Dsonar.exclusions=vendor/**,tests/**,.github/**,.scannerwork/**
+            -Dsonar.tests=tests
+            -Dsonar.exclusions=vendor/**,tests/**,.github/**,.scannerwork/**,coverage.xml
+            -Dsonar.coverageReportPaths=coverage.xml
             -Dsonar.scm.disabled=true
             -Dsonar.scm.exclusions.disabled=true
             -Dsonar.qualitygate.wait=true
+
+      - name: Upload Coverage Report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: php-coverage-report
+          path: coverage.xml
+          retention-days: 30
+          if-no-files-found: warn
 
   # ==========================================
   # SECURITY
@@ -167,7 +275,7 @@ jobs:
             --format json \
             --exit-code 1 \
             /project > "$RUNNER_TEMP/trivy.json"
-      
+
       - name: Upload Trivy Report
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
