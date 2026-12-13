@@ -36,12 +36,17 @@ class Cacher {
         
         // Get post modified time for cache key
         $post_modified = get_post_modified_time('U', true, $post_id);
-        $cache_version = get_option('web_raidy_cache_version', '1');
+        if ($post_modified === false) {
+            return false;
+        }
         
-        // Create hash based on modified time and version
-        $hash = md5($post_modified . '_' . $cache_version);
+        // Build a filesystem-safe cache key from sanitized components.
+        $cache_version = sanitize_key((string) get_option('web_raidy_cache_version', '1'));
+        if ($cache_version === '') {
+            $cache_version = '1';
+        }
         
-        return $this->get_cache_dir() . "/web_raidy_post_{$post_id}_{$hash}.md";
+        return $this->get_cache_dir() . "/web_raidy_post_{$post_id}_{$post_modified}_{$cache_version}.md";
     }
     
     /**
