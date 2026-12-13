@@ -222,7 +222,7 @@ class Admin {
      * Section callback.
      */
     public function section_callback() {
-        echo '<p>' . __('Configure how Web-rAIdy exposes your content to LLMs and AI agents.', 'web-raidy') . '</p>';
+        echo '<p>' . esc_html__('Configure how Web-rAIdy exposes your content to LLMs and AI agents.', 'web-raidy') . '</p>';
     }
     
     /**
@@ -233,7 +233,7 @@ class Admin {
         ?>
         <label>
             <input type="checkbox" name="web_raidy_settings[enabled]" value="1" <?php checked($settings['enabled'], 1); ?> />
-            <?php _e('Enable Markdown content negotiation via Accept header.', 'web-raidy'); ?>
+            <?php esc_html_e('Enable Markdown content negotiation via Accept header.', 'web-raidy'); ?>
         </label>
         <?php
     }
@@ -262,7 +262,7 @@ class Admin {
             <?php
         }
         
-        echo '<p class="description">' . __('Select which content types should be exposed via Markdown.', 'web-raidy') . '</p>';
+        echo '<p class="description">' . esc_html__('Select which content types should be exposed via Markdown.', 'web-raidy') . '</p>';
     }
     
     /**
@@ -273,7 +273,7 @@ class Admin {
         ?>
         <label>
             <input type="checkbox" name="web_raidy_settings[cache_enabled]" value="1" <?php checked($settings['cache_enabled'], 1); ?> />
-            <?php _e('Enable caching of generated Markdown content.', 'web-raidy'); ?>
+            <?php esc_html_e('Enable caching of generated Markdown content.', 'web-raidy'); ?>
         </label>
         <?php
     }
@@ -324,7 +324,9 @@ class Admin {
             return;
         }
         
-        if (!current_user_can('manage_options') || !wp_verify_nonce($_POST['web_raidy_clear_cache_nonce'], 'web_raidy_clear_cache')) {
+        $nonce = isset($_POST['web_raidy_clear_cache_nonce']) ? sanitize_text_field(wp_unslash($_POST['web_raidy_clear_cache_nonce'])) : '';
+        
+        if (!current_user_can('manage_options') || !wp_verify_nonce($nonce, 'web_raidy_clear_cache')) {
             return;
         }
         
@@ -356,9 +358,9 @@ class Admin {
             
             <hr>
             
-            <h2><?php _e('Cache Management', 'web-raidy'); ?></h2>
+            <h2><?php esc_html_e('Cache Management', 'web-raidy'); ?></h2>
             
-            <p><?php _e('Clear the Markdown cache to force regeneration of all content.', 'web-raidy'); ?></p>
+            <p><?php esc_html_e('Clear the Markdown cache to force regeneration of all content.', 'web-raidy'); ?></p>
             
             <?php
             $cache_dir = WP_CONTENT_DIR . '/cache/web-raidy';
@@ -369,15 +371,19 @@ class Admin {
                     $cache_count = count(array_filter($cache_files, 'is_file'));
                 }
                 
-                echo '<p><strong>' . sprintf(_n('%d cache file', '%d cache files', $cache_count, 'web-raidy'), $cache_count) . '</strong></p>';
+                echo '<p><strong>' . esc_html(sprintf(_n('%d cache file', '%d cache files', $cache_count, 'web-raidy'), $cache_count)) . '</strong></p>';
             } else {
-                echo '<p>' . __('Cache directory does not exist yet.', 'web-raidy') . '</p>';
+                echo '<p>' . esc_html__('Cache directory does not exist yet.', 'web-raidy') . '</p>';
             }
             
             // Clear cache button
             if (current_user_can('manage_options')) {
                 ?>
-                <?php if (isset($_GET['cache_cleared'])) : ?>
+                <?php
+                // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Read-only success flag set by a redirect; no form data is processed here.
+                $cache_cleared = isset($_GET['cache_cleared']);
+                ?>
+                <?php if ($cache_cleared) : ?>
                     <div class="notice notice-success is-dismissible" style="margin-top: 10px;">
                         <p><?php esc_html_e('Cache cleared successfully.', 'web-raidy'); ?></p>
                     </div>
@@ -385,7 +391,7 @@ class Admin {
                 <form method="post" style="margin-top: 10px;">
                     <?php wp_nonce_field('web_raidy_clear_cache', 'web_raidy_clear_cache_nonce'); ?>
                     <button type="submit" name="clear_cache" class="button button-secondary">
-                        <?php _e('Clear Cache', 'web-raidy'); ?>
+                        <?php esc_html_e('Clear Cache', 'web-raidy'); ?>
                     </button>
                 </form>
                 <?php
@@ -393,7 +399,7 @@ class Admin {
             
             // Info box
             echo '<div class="notice notice-info" style="margin-top: 20px;">';
-            echo '<h3>' . __('How to Use', 'web-raidy') . '</h3>';
+            echo '<h3>' . esc_html__('How to Use', 'web-raidy') . '</h3>';
             echo '<ul>';
             echo '<li><strong>' . esc_html__('URL canonique', 'web-raidy') . ':</strong> ' . esc_html__('Les contenus restent à leur URL habituelle (ex: /articles/mon-article)', 'web-raidy') . '</li>';
             echo '<li><strong>' . esc_html__('Markdown via Accept header', 'web-raidy') . ':</strong> ' . esc_html__('Envoyez l’en-tête Accept: text/markdown pour obtenir le contenu en Markdown', 'web-raidy') . '</li>';

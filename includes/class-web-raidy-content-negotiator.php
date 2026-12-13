@@ -44,8 +44,10 @@ class Content_Negotiator {
         }
         
         // Get Accept header
-        $accept_header = isset($_SERVER['HTTP_ACCEPT']) ? $_SERVER['HTTP_ACCEPT'] : '';
+        $accept_header = isset($_SERVER['HTTP_ACCEPT']) ? sanitize_text_field(wp_unslash($_SERVER['HTTP_ACCEPT'])) : '';
         
+        // Read-only format negotiation via query string; no state change, so no nonce is required.
+        // phpcs:ignore WordPress.Security.NonceVerification.Missing -- The sniff also covers read-only GET flags; nothing here processes form data or changes state.
         $explicit_markdown = isset($_GET['web_raidy_format']) && $_GET['web_raidy_format'] === 'markdown';
         if (!$explicit_markdown && !$this->is_markdown_requested($accept_header)) {
             return;
@@ -102,6 +104,8 @@ class Content_Negotiator {
         
         if (is_front_page() && is_home()) {
             $this->send_markdown_headers();
+            // Plain-text Markdown built from sanitized post data; served as text/markdown.
+            // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Intentional raw output for the text/markdown response.
             echo $this->get_home_markdown($wp_query);
             return;
         }
@@ -131,6 +135,8 @@ class Content_Negotiator {
         }
         
         // Output content
+        // Markdown content is generated from sanitized post data; served as text/markdown.
+        // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Intentional raw output for the text/markdown response.
         echo $markdown;
     }
     

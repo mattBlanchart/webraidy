@@ -46,6 +46,8 @@ class LLMS_Index {
 
         status_header(200);
         header('Content-Type: text/plain; charset=UTF-8');
+        // Plain-text endpoint; content is built from sanitized post data (tags stripped, URLs validated).
+        // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Intentional raw output for the text/plain response.
         echo $this->get_llms_txt();
         exit;
     }
