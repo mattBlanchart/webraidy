@@ -164,7 +164,6 @@ jobs:
             aquasec/trivy:latest \
             fs \
             --scanners secret,misconfig \
-            --severity HIGH,CRITICAL \
             --format json \
             --exit-code 1 \
             /project > "$RUNNER_TEMP/trivy.json"
