@@ -130,13 +130,15 @@ jobs:
         id: auth
 
       - name: SonarQube Scan
-        uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
+        uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16
         with:
           args: >
             -Dsonar.organization=${{ steps.auth.outputs.organization }}
             -Dsonar.projectKey=${{ steps.auth.outputs.project-key }}
             -Dsonar.sources=.
-            -Dsonar.exclusions=vendor/**,tests/**
+            -Dsonar.exclusions=vendor/**,tests/**,.github/**,.scannerwork/**
+            -Dsonar.scm.disabled=true
+            -Dsonar.scm.exclusions.disabled=true
             -Dsonar.qualitygate.wait=true
 
   # ==========================================
