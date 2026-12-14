@@ -60,6 +60,23 @@ class Converter {
     }
     
     /**
+     * Encode non-ASCII characters as numeric entities before DOM parsing.
+     *
+     * DOMDocument::loadHTML() assumes ISO-8859-1 unless told otherwise, so raw
+     * UTF-8 content would be mangled. Converting every code point above U+007F
+     * to a numeric entity (&#233;) lets libxml decode it back correctly while
+     * leaving ASCII markup untouched. This replaces the deprecated
+     * mb_convert_encoding(..., 'HTML-ENTITIES', ...) usage (deprecated since
+     * PHP 8.2, where every call also emitted a notice).
+     *
+     * @param string $html HTML fragment encoded as UTF-8.
+     * @return string HTML with non-ASCII characters encoded as numeric entities.
+     */
+    private function encode_non_ascii($html) {
+        return mb_encode_numericentity($html, [0x80, 0x10FFFF, 0, 0x1FFFFF], 'UTF-8');
+    }
+
+    /**
      * Clean HTML content by removing unnecessary elements.
      *
      * @param string $html Original HTML.
@@ -70,7 +87,7 @@ class Converter {
         
         // Suppress errors for malformed HTML
         libxml_use_internal_errors(true);
-        $dom->loadHTML(mb_convert_encoding($html, 'HTML-ENTITIES', 'UTF-8'));
+        $dom->loadHTML($this->encode_non_ascii($html));
         libxml_clear_errors();
         
         $xpath = new DOMXPath($dom);
@@ -243,7 +260,7 @@ class Converter {
         $dom = new DOMDocument();
         
         libxml_use_internal_errors(true);
-        $dom->loadHTML(mb_convert_encoding($html, 'HTML-ENTITIES', 'UTF-8'));
+        $dom->loadHTML($this->encode_non_ascii($html));
         libxml_clear_errors();
         
         // Get body content

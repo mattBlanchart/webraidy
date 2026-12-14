@@ -3,8 +3,13 @@
 declare(strict_types=1);
 
 $root = dirname(__DIR__);
-$testFile = $argv[1] ?? 'tests/agent-readiness-test.php';
-$testPath = realpath($root . '/' . $testFile);
+
+// Run the given test files, or every tests/*-test.php file when none are given.
+$testFiles = array_slice($argv, 1);
+if ($testFiles === []) {
+    $testFiles = glob(__DIR__ . '/*-test.php') ?: [];
+    sort($testFiles);
+}
 
 if (!function_exists('xdebug_start_code_coverage')) {
     throw new RuntimeException('Xdebug is not installed.');
@@ -14,15 +19,36 @@ if (!in_array('coverage', xdebug_info('mode'), true)) {
     throw new RuntimeException('Xdebug coverage mode is not enabled.');
 }
 
-if ($testPath === false || !is_file($testPath)) {
-    throw new RuntimeException('Test file not found: ' . $testFile);
+$testPaths = [];
+foreach ($testFiles as $testFile) {
+    $testPath = realpath($testFile);
+    if ($testPath === false || !is_file($testPath)) {
+        throw new RuntimeException('Test file not found: ' . $testFile);
+    }
+    $testPaths[] = [$testFile, $testPath];
+}
+
+if ($testPaths === []) {
+    throw new RuntimeException('No test files found.');
 }
 
 xdebug_start_code_coverage(
     XDEBUG_CC_UNUSED | XDEBUG_CC_DEAD_CODE
 );
 
-require $testPath;
+// Buffer everything until shutdown: plugin code calls header(), which must not
+// trigger "headers already sent" warnings while the test suite produces output.
+ob_start();
+register_shutdown_function(function () {
+    while (ob_get_level() > 0) {
+        ob_end_flush();
+    }
+});
+
+foreach ($testPaths as [$name, $path]) {
+    echo 'Running ' . $name . "\n";
+    require $path;
+}
 
 $coverage = xdebug_get_code_coverage();
 
@@ -40,11 +66,15 @@ $coveredLines = 0;
 
 foreach ($coverage as $file => $lines) {
 
-    if (!str_starts_with($file, $root . '/')) {
+    // Xdebug reports native paths; normalize separators so Windows runs work too.
+    $file = str_replace('\\', '/', $file);
+    $rootNormalized = str_replace('\\', '/', $root);
+
+    if (!str_starts_with($file, $rootNormalized . '/')) {
         continue;
     }
 
-    $relativePath = substr($file, strlen($root) + 1);
+    $relativePath = substr($file, strlen($rootNormalized) + 1);
 
     if (
         str_starts_with($relativePath, 'tests/') ||

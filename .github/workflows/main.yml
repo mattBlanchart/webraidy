@@ -16,7 +16,6 @@ concurrency:
 
 env:
   PHP_VERSION: '8.1'
-  PHP_TEST_FILE: tests/agent-readiness-test.php
   XDEBUG_VERSION: '3.4.0'
 
 jobs:
@@ -160,7 +159,12 @@ jobs:
             -print0 | xargs -0 -r -n1 php -l
 
       - name: Run PHP Tests
-        run: php "$PHP_TEST_FILE"
+        run: |
+          for test_file in tests/*-test.php; do
+            echo "::group::$test_file"
+            php "$test_file"
+            echo "::endgroup::"
+          done
 
   # ==========================================
   # SONARQUBE CLOUD & CODE COVERAGE
@@ -209,7 +213,7 @@ jobs:
             -w /project \
             -e XDEBUG_MODE=coverage \
             webraidy-coverage:ci \
-            php tests/coverage.php "$PHP_TEST_FILE"
+            php tests/coverage.php
 
       - name: Verify Coverage Report
         run: |
