@@ -10,7 +10,7 @@
         <testsuite name="Web-rAIdy Test Suite">
             <directory suffix="Test.php">tests</directory>
         </testsuite>
-    </testsuite>
+    </testsuites>
 
     <!-- Restrict coverage to the shipped plugin code, matching the previous
          Xdebug-based tests/coverage.php report consumed by SonarQube. -->
