@@ -1,11 +1,13 @@
 <?php
 /**
- * Shared test bootstrap for Web-rAIdy tests.
+ * Shared PHPUnit bootstrap for Web-rAIdy tests.
  *
  * Provides WordPress function stubs, configurable test state and helpers so
  * that plugin classes can be exercised without a full WordPress install.
- * Each test file requires this bootstrap once; running several test files in
- * the same process is safe because require_once loads it only once.
+ * The whole plugin is loaded once here so every TestCase shares identical
+ * class definitions; hooks registered while the plugin files are included
+ * are snapshotted in $GLOBALS['test_include_time_hooks'] because
+ * webraidy_test_reset() clears live hook state between tests.
  */
 
 if (!defined('ABSPATH')) {
@@ -95,6 +97,13 @@ function webraidy_test_reset() {
     $GLOBALS['test_is_revision'] = false;
     $GLOBALS['test_auth_bypass'] = false;
     $GLOBALS['query_args'] = [];
+
+    // Keep request superglobals pristine between tests.
+    $_POST = [];
+    $_GET = [];
+    unset($_SERVER['HTTP_ACCEPT']);
+    $GLOBALS['post'] = null;
+    $GLOBALS['wp_query'] = null;
 
     // Keep the error log clean between test files.
     if (file_exists($GLOBALS['test_error_log_path'])) {
@@ -532,11 +541,20 @@ class WP_Query {
     }
 }
 
-/**
- * Assert a condition, throwing on failure.
- */
-function check($condition, $message) {
-    if (!$condition) {
-        throw new RuntimeException('FAILED: ' . $message);
-    }
-}
+// ---------------------------------------------------------------------------
+// Plugin bootstrap.
+// ---------------------------------------------------------------------------
+
+// Load the whole plugin once so every test shares identical class definitions.
+// web-raidy.php only includes the admin class in an admin context, so emulate
+// one for the duration of the load.
+$GLOBALS['test_is_admin'] = true;
+require_once dirname(__DIR__) . '/web-raidy.php';
+
+// Snapshot the hooks registered while the plugin files were included: tests
+// assert against this because webraidy_test_reset() clears live hook state.
+$GLOBALS['test_include_time_hooks'] = [
+    'actions' => $GLOBALS['test_actions'] ?? [],
+    'filters' => $GLOBALS['test_filters'] ?? [],
+    'calls' => $GLOBALS['test_calls'] ?? [],
+];

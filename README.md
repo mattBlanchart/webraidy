@@ -1,5 +1,10 @@
 # Web-rAIdy - LLM Markdown Exposer
 
+![tests](https://img.shields.io/endpoint?style=flat-square&label=tests&url=https%3A%2F%2Fgist.githubusercontent.com%2F{gist-user}%2F{gist-id}%2Fraw%2Fwebraidy-junit-tests.json)
+![coverage](https://img.shields.io/endpoint?style=flat-square&label=coverage&url=https%3A%2F%2Fgist.githubusercontent.com%2F{gist-user}%2F{gist-id}%2Fraw%2Fwebraidy-cobertura-coverage.json)
+![version](https://img.shields.io/github/v/release/mattBlanchart/webraidy?style=flat-square)
+![license](https://img.shields.io/github/license/mattBlanchart/webraidy?style=flat-square)
+
 **WordPress plugin** that exposes your site's content in a format optimized for LLMs and AI agents, via HTTP content negotiation.
 
 ## 📋 Features
@@ -48,7 +53,7 @@ Previous settings are not migrated: configure them again after installation.
 
 ### Requirements
 
-- PHP 8.1+ (no external dependencies: the HTML → Markdown converter is native)
+- PHP 8.5+ (no external dependencies: the HTML → Markdown converter is native)
 
 ## 📁 Structure
 
@@ -106,7 +111,13 @@ The signals express voluntary preferences: they do not block crawlers.
 
 ### Tests
 
-With PHP 8.1 or later: `php tests/agent-readiness-test.php`.
+The suite runs on [PHPUnit](https://phpunit.de) with PHP 8.5 — no Xdebug required (PCOV is used for coverage in CI):
+
+```bash
+composer install
+vendor/bin/phpunit                              # run the tests
+vendor/bin/phpunit --coverage-clover coverage.xml   # generate a Clover report
+```
 
 ## 🤝 Author
 

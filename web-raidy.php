@@ -6,7 +6,7 @@
  * Author: Matthieu Blanchart
  * Author URI: https://www.linkedin.com/in/matthieublanchart/
  * Text Domain: web-raidy
- * Requires PHP: 8.1
+ * Requires PHP: 8.5
  * License: GPL v2 or later
  * License URI: https://www.gnu.org/licenses/gpl-2.0.html
  */
@@ -25,7 +25,7 @@ define('WEB_RAIDY_URL__', plugin_dir_url(WEB_RAIDY_FILE__));
 define('WEB_RAIDY_PLUGIN_BASENAME', plugin_basename(WEB_RAIDY_FILE__));
 
 // Check PHP version
-if (version_compare(PHP_VERSION, '8.1', '<')) {
+if (version_compare(PHP_VERSION, '8.5', '<')) {
     add_action('admin_notices', 'web_raidy_php_version_notice');
     return;
 }
@@ -36,7 +36,7 @@ if (version_compare(PHP_VERSION, '8.1', '<')) {
 function web_raidy_php_version_notice() {
     ?>
     <div class="notice error">
-        <p><?php esc_html_e('Web-rAIdy plugin requires PHP 8.1 or higher.', 'web-raidy'); ?></p>
+        <p><?php esc_html_e('Web-rAIdy plugin requires PHP 8.5 or higher.', 'web-raidy'); ?></p>
     </div>
     <?php
 }

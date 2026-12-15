@@ -15,8 +15,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  PHP_VERSION: '8.1'
-  XDEBUG_VERSION: '3.4.0'
+  PHP_VERSION: '8.5'
 
 jobs:
 
@@ -30,7 +29,7 @@ jobs:
     timeout-minutes: 15
 
     container:
-      image: php:8.1-cli
+      image: php:8.5-cli
 
     steps:
       - name: Checkout
@@ -137,16 +136,19 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        php: ['8.1', '8.2', '8.3', '8.4', '8.5']
-
-    container:
-      image: php:${{ matrix.php }}-cli
+        php: ['8.5']
 
     steps:
       - name: Checkout
         uses: actions/checkout@v7
         with:
           persist-credentials: false
+
+      - name: Set up PHP ${{ matrix.php }}
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
 
       - name: PHP Version
         run: php -v
@@ -158,13 +160,11 @@ jobs:
             -not -path './.git/*' \
             -print0 | xargs -0 -r -n1 php -l
 
-      - name: Run PHP Tests
-        run: |
-          for test_file in tests/*-test.php; do
-            echo "::group::$test_file"
-            php "$test_file"
-            echo "::endgroup::"
-          done
+      - name: Install Dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Run PHPUnit Tests
+        run: vendor/bin/phpunit
 
   # ==========================================
   # SONARQUBE CLOUD & CODE COVERAGE
@@ -190,34 +190,27 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Build PHP Coverage Image
-        run: |
-          docker build \
-            --build-arg PHP_VERSION="$PHP_VERSION" \
-            --build-arg XDEBUG_VERSION="$XDEBUG_VERSION" \
-            -t webraidy-coverage:ci - <<'EOF'
-          ARG PHP_VERSION
-          FROM php:${PHP_VERSION}-cli
+      - name: Set up PHP with PCOV coverage
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ env.PHP_VERSION }}
+          coverage: pcov
 
-          ARG XDEBUG_VERSION
+      - name: Install Dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
 
-          RUN pecl install xdebug-${XDEBUG_VERSION} \
-              && docker-php-ext-enable xdebug
-          EOF
-
-      - name: Run Tests with Xdebug
-        run: |
-          docker run --rm \
-            --user "$(id -u):$(id -g)" \
-            -v "$GITHUB_WORKSPACE:/project" \
-            -w /project \
-            -e XDEBUG_MODE=coverage \
-            webraidy-coverage:ci \
-            php tests/coverage.php
+      - name: Run PHPUnit Tests with Coverage
+        run: vendor/bin/phpunit --coverage-clover coverage.xml --coverage-cobertura cobertura.xml --log-junit report.xml
 
       - name: Verify Coverage Report
         run: |
           test -s coverage.xml
+
+      - name: Generate CI Badges
+        uses: gaelgirodon/ci-badges-action@v1
+        with:
+          gist-id: ${{ secrets.CI_BADGES_GIST_ID }}
+          token: ${{ secrets.GIST_TOKEN }}
 
       - name: Cache SonarQube packages
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0

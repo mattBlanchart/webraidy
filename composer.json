@@ -1,0 +1,19 @@
+{
+    "name": "webraidy/web-raidy",
+    "description": "Development tooling for the Web-rAIdy WordPress plugin test suite.",
+    "type": "project",
+    "license": "GPL-2.0-or-later",
+    "require": {
+        "php": ">=8.5"
+    },
+    "require-dev": {
+        "phpunit/phpunit": "^10.5 || ^11.0 || ^12.0"
+    },
+    "config": {
+        "sort-packages": true
+    },
+    "scripts": {
+        "test": "phpunit",
+        "coverage": "phpunit --coverage-clover coverage.xml"
+    }
+}

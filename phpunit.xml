@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:noNamespaceSchemaLocation="vendor/phpunit/phpunit/phpunit.xsd"
+         bootstrap="tests/bootstrap.php"
+         cacheDirectory=".phpunit.cache/test-results"
+         colors="true"
+         failOnRisky="false"
+         failOnWarning="false">
+    <testsuites>
+        <testsuite name="Web-rAIdy Test Suite">
+            <directory suffix="Test.php">tests</directory>
+        </testsuite>
+    </testsuite>
+
+    <!-- Restrict coverage to the shipped plugin code, matching the previous
+         Xdebug-based tests/coverage.php report consumed by SonarQube. -->
+    <source>
+        <include>
+            <file>web-raidy.php</file>
+            <file>install.php</file>
+            <file>uninstall.php</file>
+            <directory suffix=".php">includes/</directory>
+        </include>
+    </source>
+</phpunit>

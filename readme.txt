@@ -2,7 +2,7 @@
 Contributors: matthieublanchart
 Requires at least: 6.0
 Tested up to: 6.8
-Requires PHP: 8.1
+Requires PHP: 8.5
 Stable tag: 1.0.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -46,7 +46,7 @@ Content Signals express voluntary preferences and do not enforce access restrict
 
 Previous settings are not migrated and must be configured again after installation.
 
-**Requirements:** PHP 8.1+ (no external dependencies: the HTML to Markdown converter is native).
+**Requirements:** PHP 8.5+ (no external dependencies: the HTML to Markdown converter is native).
 
 == Frequently Asked Questions ==
 
