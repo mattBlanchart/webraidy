@@ -205,6 +205,7 @@ jobs:
       - name: Verify Coverage Report
         run: |
           test -s coverage.xml
+          test -s report.xml
 
       - name: Generate CI Badges
         uses: gaelgirodon/ci-badges-action@v1
@@ -232,9 +233,8 @@ jobs:
             -Dsonar.sources=.
             -Dsonar.tests=tests
             -Dsonar.exclusions=vendor/**,tests/**,.github/**,.scannerwork/**,coverage.xml
-            -Dsonar.coverageReportPaths=coverage.xml
-            -Dsonar.scm.disabled=true
-            -Dsonar.scm.exclusions.disabled=true
+            -Dsonar.php.coverage.reportPaths=coverage.xml
+            -Dsonar.php.tests.reportPath=report.xml
             -Dsonar.qualitygate.wait=true
 
       - name: Upload Coverage Report
