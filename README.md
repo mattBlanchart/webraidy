@@ -1,7 +1,7 @@
 # Web-rAIdy - LLM Markdown Exposer
 
-![tests](https://img.shields.io/endpoint?style=flat-square&label=tests&url=https%3A%2F%2Fgist.githubusercontent.com%2F{gist-user}%2F{gist-id}%2Fraw%2Fwebraidy-junit-tests.json)
-![coverage](https://img.shields.io/endpoint?style=flat-square&label=coverage&url=https%3A%2F%2Fgist.githubusercontent.com%2F{gist-user}%2F{gist-id}%2Fraw%2Fwebraidy-cobertura-coverage.json)
+![tests](https://img.shields.io/endpoint?style=flat-square&label=tests&url=https%3A%2F%2Fgist.githubusercontent.com%2FmattBlanchart%2F5faa4d3e63465c70d65f50ad99958628%2Fraw%2Fwebraidy-junit-tests.json)
+![coverage](https://img.shields.io/endpoint?style=flat-square&label=coverage&url=https%3A%2F%2Fgist.githubusercontent.com%2FmattBlanchart%2F5faa4d3e63465c70d65f50ad99958628%2Fraw%2Fwebraidy-cobertura-coverage.json)
 ![version](https://img.shields.io/github/v/release/mattBlanchart/webraidy?style=flat-square)
 ![license](https://img.shields.io/github/license/mattBlanchart/webraidy?style=flat-square)
 
