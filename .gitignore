@@ -28,4 +28,4 @@ report.xml
 # Composer & PHPUnit artifacts
 vendor/
 .phpunit.cache/
-composer.lock
+# composer.lock is intentionally committed for reproducible CI installs
