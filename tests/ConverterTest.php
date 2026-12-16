@@ -310,7 +310,9 @@ final class ConverterTest extends TestCase
             'ID' => 42,
             'post_content' => '<h2>Intro</h2><p>Text with <a href="/go">link</a>.</p><ul><li>Item one</li></ul><script>bad()</script><div class="ad-banner">ADVERT</div>',
             'post_author' => 7,
-            'post_type' => 'post',
+            // The pipeline asserts a "**Type :** Book" metadata line, so the
+            // fixture must use a book post (as the pre-PHPUnit suite did).
+            'post_type' => 'book',
         ];
 
         $output = $this->converter->convert_to_markdown(42);

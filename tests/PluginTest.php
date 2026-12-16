@@ -87,9 +87,15 @@ final class PluginTest extends TestCase
     {
         require_once dirname(__DIR__) . '/install.php';
 
+        // Seed an existing setting: web_raidy_set_default_options() must leave
+        // it alone. (The pre-PHPUnit suite relied on the state left behind by
+        // web_raidy_activate(); PHPUnit resets options between tests.)
+        $GLOBALS['test_options']['web_raidy_settings'] = ['enabled' => 1];
+
         $addCount = count($GLOBALS['test_calls']['add_option'] ?? []);
         web_raidy_set_default_options();
         $this->assertSame($addCount, count($GLOBALS['test_calls']['add_option'] ?? []), 'Existing settings are not overwritten');
+        $this->assertSame(['enabled' => 1], get_option('web_raidy_settings'), 'Existing setting values preserved');
 
         unset($GLOBALS['test_options']['web_raidy_settings']);
         web_raidy_set_default_options();

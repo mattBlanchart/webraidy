@@ -42,6 +42,11 @@ register_shutdown_function(function () {
 });
 
 define('WP_CONTENT_DIR', $GLOBALS['test_tmp'] . '/content');
+// The bare php:*-cli images ship without a php.ini, where log_errors defaults
+// to Off: error_log() output would then bypass the file below and go straight
+// to stdout/stderr. Enable logging explicitly so webraidy_test_error_log()
+// can read what the plugin logs, regardless of the host configuration.
+ini_set('log_errors', '1');
 ini_set('error_log', $GLOBALS['test_error_log_path']);
 
 // Keep test output focused on real failures even when a dependency or the
