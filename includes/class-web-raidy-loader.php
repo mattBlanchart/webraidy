@@ -35,7 +35,7 @@ class Loader {
     public function add_content_signals($output) {
         $settings = get_option('web_raidy_content_signals', []);
         if (!is_array($settings)) {
-            error_log('Web-rAIdy: invalid Content Signals settings.');
+            Logger::log('Web-rAIdy: invalid Content Signals settings.');
             return $output;
         }
 
@@ -44,7 +44,7 @@ class Loader {
             if (isset($settings[$name]) && in_array($settings[$name], ['yes', 'no'], true)) {
                 $signals[] = $name . '=' . $settings[$name];
             } elseif (isset($settings[$name]) && $settings[$name] !== '') {
-                error_log('Web-rAIdy: invalid Content Signal value for ' . $name . '.');
+                Logger::log('Web-rAIdy: invalid Content Signal value for ' . $name . '.');
                 return $output;
             }
         }
@@ -54,7 +54,7 @@ class Loader {
 
         if (preg_match('/^[ \t]*content-signal[ \t]*:/im', $output)) {
             if (!get_transient('web_raidy_signals_conflict')) {
-                error_log('Web-rAIdy: existing Content-signal directive; configured signals were not added.');
+                Logger::log('Web-rAIdy: existing Content-signal directive; configured signals were not added.');
                 set_transient('web_raidy_signals_conflict', 1, 12 * HOUR_IN_SECONDS);
             }
             return $output;

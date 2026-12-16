@@ -42,6 +42,7 @@ function web_raidy_php_version_notice() {
 }
 
 // Include core classes - order matters due to dependencies
+require_once WEB_RAIDY_PATH__ . 'includes/class-web-raidy-logger.php';
 require_once WEB_RAIDY_PATH__ . 'includes/class-web-raidy-loader.php';
 require_once WEB_RAIDY_PATH__ . 'includes/class-web-raidy-cacher.php';
 require_once WEB_RAIDY_PATH__ . 'includes/class-web-raidy-converter.php';

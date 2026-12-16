@@ -42,10 +42,9 @@ register_shutdown_function(function () {
 });
 
 define('WP_CONTENT_DIR', $GLOBALS['test_tmp'] . '/content');
-// The bare php:*-cli images ship without a php.ini, where log_errors defaults
-// to Off: error_log() output would then bypass the file below and go straight
-// to stdout/stderr. Enable logging explicitly so webraidy_test_error_log()
-// can read what the plugin logs, regardless of the host configuration.
+// Keep stray PHP warnings out of the PHPUnit output by redirecting them to a
+// disposable file. Plugin messages go through WebRaidy\Logger instead, which
+// tests capture via webraidy_test_logged_messages().
 ini_set('log_errors', '1');
 ini_set('error_log', $GLOBALS['test_error_log_path']);
 
@@ -62,6 +61,7 @@ function webraidy_test_reset() {
     $GLOBALS['test_actions'] = [];
     $GLOBALS['test_filters'] = [];
     $GLOBALS['test_errors'] = [];
+    $GLOBALS['test_logs'] = [];
     $GLOBALS['test_redirects'] = [];
     $GLOBALS['test_rewrite_rules'] = [];
     $GLOBALS['test_flushes'] = 0;
@@ -103,6 +103,12 @@ function webraidy_test_reset() {
     $GLOBALS['test_auth_bypass'] = false;
     $GLOBALS['query_args'] = [];
 
+    // Route plugin logging through the Logger seam so messages are captured
+    // deterministically instead of depending on PHP's error_log() routing.
+    \WebRaidy\Logger::set_sink(function ($message) {
+        $GLOBALS['test_logs'][] = $message;
+    });
+
     // Keep request superglobals pristine between tests.
     $_POST = [];
     $_GET = [];
@@ -134,15 +140,15 @@ function webraidy_test_reset() {
 }
 
 /**
- * Read (and optionally clear) the redirected PHP error log.
+ * Return (and optionally clear) the messages captured through the
+ * WebRaidy\Logger seam during the current test.
  */
-function webraidy_test_error_log($clear = true) {
-    $path = $GLOBALS['test_error_log_path'];
-    $contents = file_exists($path) ? (string) file_get_contents($path) : '';
-    if ($clear && $contents !== '') {
-        file_put_contents($path, '');
+function webraidy_test_logged_messages($clear = true) {
+    $messages = $GLOBALS['test_logs'] ?? [];
+    if ($clear && $messages !== []) {
+        $GLOBALS['test_logs'] = [];
     }
-    return $contents;
+    return $messages;
 }
 
 /**

@@ -35,7 +35,8 @@ final class LoaderTest extends TestCase
         $GLOBALS['test_options']['web_raidy_content_signals'] = 'not-an-array';
 
         $this->assertSame($robots, $this->loader->add_content_signals($robots), 'Non-array signals leave robots.txt untouched');
-        $this->assertStringContainsString('invalid Content Signals settings', webraidy_test_error_log(), 'Non-array signals logged');
+        $logged = implode("\n", webraidy_test_logged_messages());
+        $this->assertStringContainsString('invalid Content Signals settings', $logged, 'Non-array signals logged');
     }
 
     public function testAddContentSignalsIgnoresInvalidValue(): void
@@ -45,7 +46,8 @@ final class LoaderTest extends TestCase
         $GLOBALS['test_options']['web_raidy_content_signals'] = ['search' => 'maybe'];
 
         $this->assertSame($robots, $this->loader->add_content_signals($robots), 'Invalid signal value leaves robots.txt untouched');
-        $this->assertStringContainsString('invalid Content Signal value for search', webraidy_test_error_log(), 'Invalid signal logged');
+        $logged = implode("\n", webraidy_test_logged_messages());
+        $this->assertStringContainsString('invalid Content Signal value for search', $logged, 'Invalid signal logged');
     }
 
     public function testAddContentSignalsIgnoresEmptySignals(): void
@@ -75,16 +77,16 @@ final class LoaderTest extends TestCase
 
         // Conflict with an existing Content-signal directive.
         $conflicted = $robots . "Content-signal: ai-train=yes\n";
-        webraidy_test_error_log(); // Clear the log before conflict assertions.
+        webraidy_test_logged_messages(); // Clear captured messages before conflict assertions.
 
         $this->assertSame($conflicted, $this->loader->add_content_signals($conflicted), 'Conflicting robots.txt left untouched');
         $this->assertSame(1, get_transient('web_raidy_signals_conflict'), 'Conflict transient set once');
 
-        $log = webraidy_test_error_log();
+        $log = implode("\n", webraidy_test_logged_messages());
         $this->assertStringContainsString('existing Content-signal directive', $log, 'Conflict logged');
 
         $this->loader->add_content_signals($conflicted);
-        $this->assertSame('', webraidy_test_error_log(), 'Conflict not logged twice within the transient window');
+        $this->assertSame([], webraidy_test_logged_messages(), 'Conflict not logged twice within the transient window');
     }
 
     public function testRegisterRoutesAddsLlmsTxtRewriteRule(): void
