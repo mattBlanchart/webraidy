@@ -224,15 +224,10 @@ jobs:
         uses: SonarSource/sonarqube-auth-action@v1.2
         id: auth
 
-      - name: Rebuild Git Index
-        # Insurance against a truncated/corrupt .git/index: the scanner's JGit
-        # crashed reading it ("EOFException: Short read of block") while indexing
-        # gitignored files. Rewriting the index from HEAD is harmless when it is
-        # healthy, and SCM new-code/blame data does not depend on the index file.
-        run: |
-          rm -f .git/index
-          git reset --quiet
-
+      # NOTE: SCM/JGit integration is currently incompatible with the git
+      # version on GitHub runners (JGit crashes reading .git/index and pack
+      # indexes while native git works fine). Revisit when a newer scanner
+      # CLI ships an updated JGit.
       - name: SonarQube Scan
         uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16
         with:
@@ -244,6 +239,7 @@ jobs:
             -Dsonar.exclusions=vendor/**,tests/**,.github/**,.scannerwork/**,coverage.xml,cobertura.xml,report.xml
             -Dsonar.php.coverage.reportPaths=coverage.xml
             -Dsonar.php.tests.reportPath=report.xml
+            -Dsonar.scm.disabled=true
             -Dsonar.scm.exclusions.disabled=true
             -Dsonar.qualitygate.wait=true
 
