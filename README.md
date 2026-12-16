@@ -53,7 +53,8 @@ Previous settings are not migrated: configure them again after installation.
 
 ### Requirements
 
-- PHP 8.5+ (no external dependencies: the HTML → Markdown converter is native)
+- PHP 8.1+ (no external dependencies: the HTML → Markdown converter is native)
+  NOTE : CI tests are for PHP 8.5, but the plugin was tested for PHP 8.1+
 
 ## 📁 Structure
 
