@@ -230,14 +230,87 @@ final class ConverterTest extends TestCase
         $this->assertStringNotContainsString('menu items', $cleaned, 'Nav removed');
         $this->assertStringNotContainsString('sidebar', $cleaned, 'Aside removed');
         $this->assertStringNotContainsString('comment list', $cleaned, 'Comments section removed');
-        $this->assertStringNotContainsString('share me', $cleaned, 'Social share removed');
-        $this->assertStringNotContainsString('ADVERT', $cleaned, 'Ad elements removed');
-        $this->assertStringNotContainsString('TRACKED', $cleaned, 'Tracking elements removed');
-        $this->assertStringNotContainsString('ANALYTICS', $cleaned, 'Analytics elements removed');
+
+        // Class-named blocks are intentionally PRESERVED: matching elements by
+        // class name destroyed legitimate content ("heADing", "shADow") without
+        // catching real ad units. Only structural junk is removed above.
+        $this->assertStringContainsString('share me', $cleaned, 'Class-named block kept (no name guessing)');
+        $this->assertStringContainsString('ADVERT', $cleaned, 'Class-named block kept (no name guessing)');
+        $this->assertStringContainsString('TRACKED', $cleaned, 'Class-named block kept (no name guessing)');
+        $this->assertStringContainsString('ANALYTICS', $cleaned, 'Class-named block kept (no name guessing)');
+
         $this->assertStringNotContainsString('page header', $cleaned, 'Plain header removed');
         $this->assertStringNotContainsString('page footer', $cleaned, 'Plain footer removed');
         $this->assertStringContainsString('kept footer', $cleaned, 'Entry footer preserved');
         $this->assertStringContainsString('keep me', $cleaned, 'Content preserved');
+    }
+
+    public function testCleanHtmlPreservesRealThemeMarkup(): void
+    {
+        // Class names taken from live Avada, Elementor, Kadence and Blocksy pages.
+        // Each contains the substring "ad" inside an ordinary word ("heading",
+        // "shadow", "lazyload"), which previously caused silent deletion.
+        $dirty = '<div>'
+            . '<h3 class="elementor-heading-title elementor-size-default">Real heading</h3>'
+            . '<p class="subhead">Subheading text that must survive</p>'
+            . '<img class="wp-image-1824 lazyload" src="/a.png" alt="A">'
+            . '<div class="fusion-column-wrapper fusion-column-has-shadow"><p>Builder column body</p></div>'
+            . '<div class="kt-accordion-header-wrap"><p>Kadence accordion text</p></div>'
+            . '<script>evil()</script>'
+            . '</div>';
+
+        $cleaned = $this->clean($dirty);
+
+        $this->assertStringContainsString('Real heading', $cleaned, 'Elementor heading preserved');
+        $this->assertStringContainsString('Subheading text that must survive', $cleaned, 'subhead preserved');
+        $this->assertStringContainsString('/a.png', $cleaned, 'lazyload image preserved');
+        $this->assertStringContainsString('Builder column body', $cleaned, 'has-shadow wrapper preserved');
+        $this->assertStringContainsString('Kadence accordion text', $cleaned, 'accordion header preserved');
+        $this->assertStringNotContainsString('evil()', $cleaned, 'Scripts still removed');
+    }
+
+    public function testConvertToMarkdownLogsWhenCleaningDestroysContent(): void
+    {
+        // A large inline script dominates a short post: structural removal takes
+        // most characters, so the watchdog must report it.
+        $GLOBALS['test_posts_by_id'][77] = (object) [
+            'ID' => 77,
+            'post_content' => '<p>' . str_repeat('Real content here. ', 8) . '</p>'
+                . '<script>var payload = "' . str_repeat('x', 600) . '";</script>',
+            'post_author' => 7,
+            'post_type' => 'book',
+            'post_status' => 'publish',
+        ];
+
+        $this->converter->convert_to_markdown(77);
+
+        $warnings = array_values(array_filter(
+            webraidy_test_logged_messages(),
+            fn ($message) => str_contains($message, 'cleaning removed')
+        ));
+
+        $this->assertCount(1, $warnings, 'Content-loss warning logged');
+        $this->assertStringContainsString('post #77', $warnings[0], 'Warning identifies the post');
+    }
+
+    public function testConvertToMarkdownStaysQuietForNormalContent(): void
+    {
+        $GLOBALS['test_posts_by_id'][78] = (object) [
+            'ID' => 78,
+            'post_content' => '<p>' . str_repeat('Meaningful article text. ', 20) . '</p>',
+            'post_author' => 7,
+            'post_type' => 'book',
+            'post_status' => 'publish',
+        ];
+
+        $this->converter->convert_to_markdown(78);
+
+        $warnings = array_filter(
+            webraidy_test_logged_messages(),
+            fn ($message) => str_contains($message, 'cleaning removed')
+        );
+
+        $this->assertSame([], $warnings, 'No warning for ordinary content');
     }
 
     public function testCleanHtmlHandlesAnchorsAndImages(): void
@@ -308,7 +381,7 @@ final class ConverterTest extends TestCase
         $GLOBALS['test_mod_date'] = '2024-06-01T12:00:00+00:00';
         $GLOBALS['test_posts_by_id'][42] = (object) [
             'ID' => 42,
-            'post_content' => '<h2>Intro</h2><p>Text with <a href="/go">link</a>.</p><ul><li>Item one</li></ul><script>bad()</script><div class="ad-banner">ADVERT</div>',
+            'post_content' => '<h2>Intro</h2><p>Text with <a href="/go">link</a>.</p><ul><li>Item one</li></ul><script>bad()</script>',
             'post_author' => 7,
             // The pipeline asserts a "**Type :** Book" metadata line, so the
             // fixture must use a book post (as the pre-PHPUnit suite did).
@@ -328,7 +401,6 @@ final class ConverterTest extends TestCase
         $this->assertStringContainsString('[link](/go)', $output, 'Link converted in pipeline');
         $this->assertStringContainsString('- Item one', $output, 'List converted in pipeline');
         $this->assertStringNotContainsString('bad()', $output, 'Script removed in pipeline');
-        $this->assertStringNotContainsString('ADVERT', $output, 'Ads removed in pipeline');
         $this->assertStringContainsString('**URL canonique :** https://example.com/guide', $output, 'Canonical URL present');
 
         // Modification date is omitted when identical to the publication date.
