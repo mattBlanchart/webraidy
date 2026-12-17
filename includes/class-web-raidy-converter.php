@@ -255,9 +255,9 @@ class Converter {
      * silently truncate the Markdown it serves. Comparing visible characters
      * before and after makes that detectable rather than invisible.
      *
-     * @param string $html    Original post HTML.
-     * @param string $cleaned HTML after cleaning.
-     * @param int    $post_id Post ID, included for diagnosis.
+     * @param string $html         Original post HTML.
+     * @param string $cleaned_html HTML after cleaning.
+     * @param int    $post_id      Post ID, included for diagnosis.
      */
     private function log_content_loss($html, $cleaned_html, $post_id) {
         $before = self::visible_text_length($html);
