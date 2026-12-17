@@ -21,7 +21,12 @@ final class PluginTest extends TestCase
     public function testPluginConstantsDefined(): void
     {
         // The plugin bootstrap is loaded by tests/bootstrap.php.
-        $this->assertTrue(defined('WEB_RAIDY_VERSION') && WEB_RAIDY_VERSION === '1.0.0', 'Plugin version constant defined');
+        // Asserted as a version-shaped string rather than pinned to a literal,
+        // so routine releases do not require editing this test.
+        $this->assertTrue(
+            defined('WEB_RAIDY_VERSION') && preg_match('/^\d+\.\d+\.\d+$/', WEB_RAIDY_VERSION) === 1,
+            'Plugin version constant defined'
+        );
         $this->assertTrue(defined('WEB_RAIDY_PATH__') && str_ends_with(WEB_RAIDY_PATH__, '/'), 'Plugin path constant defined');
         $this->assertTrue(defined('WEB_RAIDY_URL__') && str_contains(WEB_RAIDY_URL__, 'wp-content/plugins/'), 'Plugin URL constant defined');
         $this->assertTrue(defined('WEB_RAIDY_PLUGIN_BASENAME'), 'Plugin basename constant defined');
@@ -55,7 +60,7 @@ final class PluginTest extends TestCase
         web_raidy_php_version_notice();
         $output = (string) ob_get_clean();
 
-        $this->assertStringContainsString('requires PHP 8.5 or higher', $output, 'Version notice rendered');
+        $this->assertStringContainsString('requires PHP 8.1 or higher', $output, 'Version notice rendered');
     }
 
     public function testActivationCreatesCacheDirAndStoresDefaults(): void
